@@ -19,42 +19,51 @@
       <div class="form-grid">
         <label>
           Insured name
-          <input type="text" formControlName="insuredName" autocomplete="organization" />
+          <input type="text" formControlName="insuredName" autocomplete="organization"
+            (input)="clearServerFieldError('insuredName')" />
           @if (createForm.controls.insuredName.touched && createForm.controls.insuredName.invalid) {
-            <small>Insured name je obavezan.</small>
+            <small>{{ createForm.controls.insuredName.hasError('whitespaceOnly') ? 'Insured name ne može sadržavati samo razmake.' : 'Insured name je obavezan.' }}</small>
           }
+          @if (serverFieldErrors().insuredName) { <small>{{ serverFieldErrors().insuredName }}</small> }
         </label>
 
         <label>
           Broker
-          <input type="text" formControlName="broker" />
+          <input type="text" formControlName="broker" (input)="clearServerFieldError('broker')" />
           @if (createForm.controls.broker.touched && createForm.controls.broker.invalid) {
-            <small>Broker je obavezan.</small>
+            <small>{{ createForm.controls.broker.hasError('whitespaceOnly') ? 'Broker ne može sadržavati samo razmake.' : 'Broker je obavezan.' }}</small>
           }
+          @if (serverFieldErrors().broker) { <small>{{ serverFieldErrors().broker }}</small> }
         </label>
 
         <label>
           Class of business
-          <input type="text" formControlName="classOfBusiness" />
+          <input type="text" formControlName="classOfBusiness"
+            (input)="clearServerFieldError('classOfBusiness')" />
           @if (createForm.controls.classOfBusiness.touched && createForm.controls.classOfBusiness.invalid) {
-            <small>Class of business je obavezan.</small>
+            <small>{{ createForm.controls.classOfBusiness.hasError('whitespaceOnly') ? 'Class of business ne može sadržavati samo razmake.' : 'Class of business je obavezan.' }}</small>
           }
+          @if (serverFieldErrors().classOfBusiness) { <small>{{ serverFieldErrors().classOfBusiness }}</small> }
         </label>
 
         <label>
           Limit
-          <input type="number" formControlName="limit" min="1" step="1000" />
+          <input type="number" formControlName="limit" min="1" step="1000"
+            (input)="clearServerFieldError('limit')" />
           @if (createForm.controls.limit.touched && createForm.controls.limit.invalid) {
             <small>Limit mora biti veći od nule.</small>
           }
+          @if (serverFieldErrors().limit) { <small>{{ serverFieldErrors().limit }}</small> }
         </label>
 
         <label>
           Inception date
-          <input type="date" formControlName="inceptionDate" />
+          <input type="date" formControlName="inceptionDate"
+            (input)="clearServerFieldError('inceptionDate')" />
           @if (createForm.controls.inceptionDate.touched && createForm.controls.inceptionDate.invalid) {
             <small>Inception date je obavezan.</small>
           }
+          @if (serverFieldErrors().inceptionDate) { <small>{{ serverFieldErrors().inceptionDate }}</small> }
         </label>
       </div>
 
@@ -68,7 +77,7 @@
           @if (currentCreateState.kind === 'success') {
             <p class="success-message">Submission #{{ currentCreateState.submissionId }} je kreiran.</p>
           } @else if (currentCreateState.kind === 'error') {
-            <p class="error-message">Submission nije moguće kreirati.</p>
+            <p class="error-message">{{ currentCreateState.message }}</p>
           }
         </div>
       </div>

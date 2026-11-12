@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("UnderwritingSandbox.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6ded9d335b552e935408ceb021259d397a22959e")]
 [assembly: System.Reflection.AssemblyProductAttribute("UnderwritingSandbox.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("UnderwritingSandbox.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

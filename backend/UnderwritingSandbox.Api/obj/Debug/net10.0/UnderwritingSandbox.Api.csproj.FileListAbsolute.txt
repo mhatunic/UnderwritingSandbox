@@ -26,3 +26,4 @@
 /Users/muhamedhatunic/Documents/ChatGPT/Software Engineering Internship/underwritingApp/backend/UnderwritingSandbox.Api/obj/Debug/net10.0/UnderwritingSandbox.Api.pdb
 /Users/muhamedhatunic/Documents/ChatGPT/Software Engineering Internship/underwritingApp/backend/UnderwritingSandbox.Api/obj/Debug/net10.0/UnderwritingSandbox.Api.genruntimeconfig.cache
 /Users/muhamedhatunic/Documents/ChatGPT/Software Engineering Internship/underwritingApp/backend/UnderwritingSandbox.Api/obj/Debug/net10.0/ref/UnderwritingSandbox.Api.dll
+/Users/muhamedhatunic/Documents/ChatGPT/Software Engineering Internship/underwritingApp/backend/UnderwritingSandbox.Api/obj/Debug/net10.0/UnderwritingSandbox.Api.sourcelink.json

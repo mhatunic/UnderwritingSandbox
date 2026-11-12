@@ -1,6 +1,13 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 
 import { Submission } from './submissions/submission';
 import { SubmissionService } from './submissions/submission.service';
@@ -24,7 +31,19 @@ type CreateState =
   | { kind: 'idle' }
   | { kind: 'saving' }
   | { kind: 'success'; submissionId: number }
-  | { kind: 'error' };
+  | { kind: 'error'; message: string };
+
+type SubmissionField = 'insuredName' | 'broker' | 'classOfBusiness' | 'limit' | 'inceptionDate';
+type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
+
+const notWhitespaceOnly: ValidatorFn = (
+  control: AbstractControl,
+): ValidationErrors | null => {
+  const value = control.value;
+  return typeof value === 'string' && value.length > 0 && value.trim().length === 0
+    ? { whitespaceOnly: true }
+    : null;
+};
 
 @Component({
   imports: [ReactiveFormsModule],
@@ -40,10 +59,11 @@ export class App implements OnInit {
   protected readonly health = signal<HealthState>({ kind: 'loading' });
   protected readonly submissionState = signal<SubmissionState>({ kind: 'loading' });
   protected readonly createState = signal<CreateState>({ kind: 'idle' });
+  protected readonly serverFieldErrors = signal<SubmissionFieldErrors>({});
   protected readonly createForm = this.formBuilder.nonNullable.group({
-    insuredName: ['', Validators.required],
-    broker: ['', Validators.required],
-    classOfBusiness: ['', Validators.required],
+    insuredName: ['', [Validators.required, notWhitespaceOnly]],
+    broker: ['', [Validators.required, notWhitespaceOnly]],
+    classOfBusiness: ['', [Validators.required, notWhitespaceOnly]],
     limit: [0, [Validators.required, Validators.min(1)]],
     inceptionDate: ['', Validators.required],
   });
@@ -70,6 +90,7 @@ export class App implements OnInit {
       return;
     }
 
+    this.serverFieldErrors.set({});
     this.createState.set({ kind: 'saving' });
 
     this.submissionService.create(this.createForm.getRawValue()).subscribe({
@@ -94,9 +115,45 @@ export class App implements OnInit {
           inceptionDate: '',
         });
       },
-      error: () => {
-        this.createState.set({ kind: 'error' });
+      error: (error: HttpErrorResponse) => {
+        const fieldErrors = this.readServerFieldErrors(error);
+        this.serverFieldErrors.set(fieldErrors);
+
+        this.createState.set({
+          kind: 'error',
+          message:
+            error.status === 400
+              ? 'Backend je odbio submission podatke. Provjeri označena polja.'
+              : 'Submission nije moguće kreirati. Provjeri vezu s API-jem i pokušaj ponovo.',
+        });
       },
     });
+  }
+
+  protected clearServerFieldError(field: SubmissionField): void {
+    this.serverFieldErrors.update((currentErrors) => {
+      const updatedErrors = { ...currentErrors };
+      delete updatedErrors[field];
+      return updatedErrors;
+    });
+
+    if (this.createState().kind === 'error') {
+      this.createState.set({ kind: 'idle' });
+    }
+  }
+
+  private readServerFieldErrors(error: HttpErrorResponse): SubmissionFieldErrors {
+    const errors = (error.error as { errors?: Record<string, string[]> } | null)?.errors;
+    if (!errors) {
+      return {};
+    }
+
+    return {
+      insuredName: errors['insuredName']?.[0],
+      broker: errors['broker']?.[0],
+      classOfBusiness: errors['classOfBusiness']?.[0],
+      limit: errors['limit']?.[0],
+      inceptionDate: errors['inceptionDate']?.[0],
+    };
   }
 }
