@@ -1,0 +1,117 @@
+<main>
+  <h1>{{ title }}</h1>
+  <section class="api-status" aria-live="polite">
+    <h2>API status</h2>
+    @let healthState = health();
+    @if (healthState.kind === 'loading') {
+      <p>Provjeravam vezu s API-jem…</p>
+    } @else if (healthState.kind === 'success') {
+      <p>Status: <span class="status-badge">{{ healthState.response.status }}</span></p>
+      <p>Service: {{ healthState.response.service }}</p>
+    } @else {
+      <p class="error-message">Nije moguće provjeriti API status. Provjeri da li je backend pokrenut.</p>
+    }
+  </section>
+
+  <section>
+    <h2>New submission</h2>
+    <form [formGroup]="createForm" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <label>
+          Insured name
+          <input type="text" formControlName="insuredName" autocomplete="organization" />
+          @if (createForm.controls.insuredName.touched && createForm.controls.insuredName.invalid) {
+            <small>Insured name je obavezan.</small>
+          }
+        </label>
+
+        <label>
+          Broker
+          <input type="text" formControlName="broker" />
+          @if (createForm.controls.broker.touched && createForm.controls.broker.invalid) {
+            <small>Broker je obavezan.</small>
+          }
+        </label>
+
+        <label>
+          Class of business
+          <input type="text" formControlName="classOfBusiness" />
+          @if (createForm.controls.classOfBusiness.touched && createForm.controls.classOfBusiness.invalid) {
+            <small>Class of business je obavezan.</small>
+          }
+        </label>
+
+        <label>
+          Limit
+          <input type="number" formControlName="limit" min="1" step="1000" />
+          @if (createForm.controls.limit.touched && createForm.controls.limit.invalid) {
+            <small>Limit mora biti veći od nule.</small>
+          }
+        </label>
+
+        <label>
+          Inception date
+          <input type="date" formControlName="inceptionDate" />
+          @if (createForm.controls.inceptionDate.touched && createForm.controls.inceptionDate.invalid) {
+            <small>Inception date je obavezan.</small>
+          }
+        </label>
+      </div>
+
+      @let currentCreateState = createState();
+      <div class="form-actions">
+        <button type="submit" [disabled]="currentCreateState.kind === 'saving'">
+          {{ currentCreateState.kind === 'saving' ? 'Saving…' : 'Create submission' }}
+        </button>
+
+        <div aria-live="polite">
+          @if (currentCreateState.kind === 'success') {
+            <p class="success-message">Submission #{{ currentCreateState.submissionId }} je kreiran.</p>
+          } @else if (currentCreateState.kind === 'error') {
+            <p class="error-message">Submission nije moguće kreirati.</p>
+          }
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section aria-live="polite">
+    <h2>Submissions</h2>
+    @let currentSubmissionState = submissionState();
+
+    @if (currentSubmissionState.kind === 'loading') {
+      <p>Učitavam submissione…</p>
+    } @else if (currentSubmissionState.kind === 'error') {
+      <p class="error-message">Nije moguće učitati submissione.</p>
+    } @else if (currentSubmissionState.submissions.length === 0) {
+      <p>Trenutno nema submissiona.</p>
+    } @else {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Insured</th>
+              <th scope="col">Broker</th>
+              <th scope="col">Class of business</th>
+              <th scope="col">Status</th>
+              <th scope="col">Inception date</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (submission of currentSubmissionState.submissions; track submission.id) {
+              <tr>
+                <td>{{ submission.id }}</td>
+                <td>{{ submission.insuredName }}</td>
+                <td>{{ submission.broker }}</td>
+                <td>{{ submission.classOfBusiness }}</td>
+                <td>{{ submission.status }}</td>
+                <td>{{ submission.inceptionDate }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</main>
