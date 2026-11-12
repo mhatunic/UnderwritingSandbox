@@ -1,0 +1,108 @@
+# Underwriting Controls Sandbox
+
+Razvojni projekat za učenje underwriting procesa i software engineeringa. Trenutno omogućava kreiranje i pregled submissiona, uz prikaz dostupnosti API-ja.
+
+## Šta je potrebno
+
+- Git za kloniranje repozitorija.
+- Docker Desktop s pokrenutim Docker engineom i Docker Composeom.
+- Slobodni lokalni portovi `4200` i `5181`.
+- Internet veza pri prvom preuzimanju Docker imageova i dependencyja.
+
+Provjeri da Docker radi:
+
+```bash
+docker version
+docker compose version
+```
+
+## Pokretanje kroz Docker
+
+Kloniraj repozitorij i u terminalu pređi u njegov root folder, gdje se nalazi `compose.yaml`:
+
+```bash
+git clone <repository-url>
+cd underwritingApp
+```
+
+Ako si pri kloniranju koristio drugo ime foldera, koristi to ime u `cd` komandi.
+
+Pokreni aplikaciju:
+
+```bash
+docker compose up --build
+```
+
+Compose izgradi imageove i pokrene API i frontend. Pri prvom pokretanju preuzimanje može potrajati. Logovi ostaju prikazani u terminalu; za zaustavljanje pritisni `Ctrl+C`.
+
+Otvori:
+
+- Frontend: http://localhost:4200
+- API health: http://localhost:5181/health
+- API submission lista: http://localhost:5181/submissions
+
+Na početnoj stranici API status treba prikazati `Healthy`. `health` trenutno provjerava dostupnost API-ja, a ne bazu ili messaging servise.
+
+Za pokretanje u pozadini umjesto toga koristi:
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f
+```
+
+Iz prikaza logova izlazi se s `Ctrl+C`; to ne zaustavlja containere pokrenute u pozadini. Za zaustavljanje koristi:
+
+```bash
+docker compose stop
+```
+
+Za ponovno pokretanje postojećih zaustavljenih containera:
+
+```bash
+docker compose start
+```
+
+Izmjene source koda nisu automatski dostupne u izgrađenim imageovima. Nakon izmjene pokreni `docker compose up --build` da se izgradi nova verzija i ponovo pokrenu servisi.
+
+## Kako su servisi povezani
+
+`compose.yaml` definiše dva servisa:
+
+| Service | Uloga | Lokalna adresa |
+| --- | --- | --- |
+| `api` | ASP.NET Core API; sluša na portu 8080 unutar containera | `localhost:5181` |
+| `frontend` | Nginx poslužuje izgrađenu Angular aplikaciju na portu 80 unutar containera | `localhost:4200` |
+
+Browser šalje `/health` i `/submissions` na frontend adresu. Nginx ih prosljeđuje na `api:8080` preko Compose mreže. `depends_on` pokreće API container prije frontenda, ali ne garantuje da je API spreman za requestove.
+
+PostgreSQL, RabbitMQ i Kafka još nisu dio aktivnog Compose setupa. API trenutno koristi in-memory store: **submissioni i ID brojač se gube nakon restarta API procesa ili containera**.
+
+## Osnovna provjera
+
+1. Otvori frontend i provjeri da API status kaže `Healthy`.
+2. Popuni formu i kreiraj submission; novi red bi se trebao pojaviti u tabeli.
+3. Pošalji praznu formu: trebale bi se prikazati validation poruke.
+4. Otvori `/submissions` na API adresi i pogledaj JSON listu.
+
+Ako je port zauzet, zaustavi drugi lokalni API ili Angular server koji koristi isti port, pa ponovi pokretanje. Ako API još nije spreman ili stranica prikazuje grešku, provjeri `docker compose ps` i `docker compose logs`.
+
+## Lokalni development bez Dockera
+
+Za ovaj način potrebni su .NET 10 SDK i Node.js/npm kompatibilni s projektom. Ne pokreći lokalne procese i Docker servise na istim portovima istovremeno.
+
+Iz root foldera pokreni API:
+
+```bash
+dotnet run --project backend/UnderwritingSandbox.Api --launch-profile http
+```
+
+U drugom terminalu pokreni Angular:
+
+```bash
+cd frontend
+npm ci
+npm start
+```
+
+Angular dev server koristi `src/proxy.conf.json` da proslijedi `/health` i `/submissions` lokalnom API-ju na portu `5181`. Docker varijanta koristi Nginx proxy.

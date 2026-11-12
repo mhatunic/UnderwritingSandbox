@@ -11,7 +11,7 @@ dotnet run --project backend/UnderwritingSandbox.Api --launch-profile http
 In a second terminal, from `underwritingApp/frontend`, run `npm start`.
 The Angular page requests `/health`; its development server proxies this path to
 `http://127.0.0.1:5181`, matching the API's HTTP launch profile. The proxy is for
-local development; production routing will need separate configuration.
+local development; the Docker setup uses the Nginx configuration in `nginx.conf`.
 
 The page shows loading, the API's returned status/service, or a connection error.
 The API currently reports only its own availability, not database or broker health.
