@@ -87,6 +87,20 @@ PostgreSQL, RabbitMQ i Kafka još nisu dio aktivnog Compose setupa. API trenutno
 
 Ako je port zauzet, zaustavi drugi lokalni API ili Angular server koji koristi isti port, pa ponovi pokretanje. Ako API još nije spreman ili stranica prikazuje grešku, provjeri `docker compose ps` i `docker compose logs`.
 
+## Architecture testovi
+
+Uz instaliran .NET 10 SDK, iz root foldera repozitorija pokreni:
+
+```bash
+dotnet test backend/UnderwritingSandbox.sln
+```
+
+Prvi put je potreban pristup NuGetu za preuzimanje testnih paketa.
+`UnderwritingSandbox.ArchitectureTests` čita Domain `.csproj` i provjerava da
+nema project references, EF Core paketa ni ASP.NET Core paketa/frameworka ili Web SDK-a.
+Ovi testovi provjeravaju direktne deklaracije u tom fajlu; ne analiziraju
+importovane build konfiguracije ili sve tranzitivne zavisnosti.
+
 ## Lokalni development bez Dockera
 
 Za ovaj način potrebni su .NET 10 SDK i Node.js/npm kompatibilni s projektom. Ne pokreći lokalne procese i Docker servise na istim portovima istovremeno.
