@@ -4,6 +4,7 @@ using UnderwritingSandbox.Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionStore>();
+builder.Services.AddScoped<CreateSubmissionHandler>();
 
 var app = builder.Build();
 
@@ -20,7 +21,7 @@ app.MapGet("/submissions", (ISubmissionRepository store) =>
 
 app.MapPost("/submissions", IResult (
     CreateSubmissionRequest request,
-    ISubmissionRepository store) =>
+    CreateSubmissionHandler handler) =>
 {
     var errors = new Dictionary<string, string[]>();
 
@@ -42,10 +43,10 @@ app.MapPost("/submissions", IResult (
     if (errors.Count > 0)
         return Results.ValidationProblem(errors);
 
-    var submission = store.Create(
-        request.InsuredName!.Trim(),
-        request.Broker!.Trim(),
-        request.ClassOfBusiness!.Trim(),
+    var submission = handler.Handle(
+        request.InsuredName!,
+        request.Broker!,
+        request.ClassOfBusiness!,
         request.Limit!.Value,
         request.InceptionDate!.Value
     );
