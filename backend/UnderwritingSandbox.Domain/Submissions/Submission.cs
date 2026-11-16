@@ -1,4 +1,4 @@
-namespace UnderwritingSandbox.Api.Submissions;
+namespace UnderwritingSandbox.Domain.Submissions;
 
 public sealed record Submission(
     int Id,

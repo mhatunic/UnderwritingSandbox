@@ -1,7 +1,9 @@
 using UnderwritingSandbox.Api.Submissions;
+using UnderwritingSandbox.Application.Submissions;
+using UnderwritingSandbox.Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton<InMemorySubmissionStore>();
+builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionStore>();
 
 var app = builder.Build();
 
@@ -13,12 +15,12 @@ app.MapGet("/health", () => Results.Ok(new
     service = "UnderwritingSandbox.Api"
 }));
 
-app.MapGet("/submissions", (InMemorySubmissionStore store) =>
+app.MapGet("/submissions", (ISubmissionRepository store) =>
     Results.Ok(store.GetAll()));
 
 app.MapPost("/submissions", IResult (
     CreateSubmissionRequest request,
-    InMemorySubmissionStore store) =>
+    ISubmissionRepository store) =>
 {
     var errors = new Dictionary<string, string[]>();
 

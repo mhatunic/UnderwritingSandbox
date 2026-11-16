@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using UnderwritingSandbox.Application.Submissions;
+using UnderwritingSandbox.Domain.Submissions;
 
-namespace UnderwritingSandbox.Api.Submissions;
+namespace UnderwritingSandbox.Infrastructure.Submissions;
 
-public sealed class InMemorySubmissionStore
+public sealed class InMemorySubmissionStore : ISubmissionRepository
 {
     private readonly ConcurrentDictionary<int, Submission> _submissions = new();
     private int _lastId;
