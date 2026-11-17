@@ -75,7 +75,7 @@ label {
   font-weight: 700;
 }
 
-input {
+input, select {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid #b8c7d9;
@@ -86,7 +86,7 @@ input {
   font-weight: 400;
 }
 
-input:focus {
+input:focus, select:focus {
   border-color: #2f80ed;
   outline: 3px solid rgb(47 128 237 / 18%);
 }

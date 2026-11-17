@@ -1,11 +1,42 @@
+using UnderwritingSandbox.Domain.Brokers;
+using UnderwritingSandbox.Domain.Insureds;
+
 namespace UnderwritingSandbox.Domain.Submissions;
 
-public sealed record Submission(
-    int Id,
-    string InsuredName,
-    string Broker,
-    string ClassOfBusiness,
-    decimal Limit,
-    DateOnly InceptionDate,
-    string Status
-);
+public sealed class Submission
+{
+    public int Id { get; private set; }
+    public int BrokerId { get; private set; }
+    public Broker Broker { get; private set; } = null!;
+    public int InsuredId { get; private set; }
+    public Insured Insured { get; private set; } = null!;
+    public string ClassOfBusiness { get; private set; } = "";
+    public decimal Limit { get; private set; }
+    public DateOnly InceptionDate { get; private set; }
+    public string Status { get; private set; } = "Submitted";
+
+    public void AssignId(int id)
+    {
+        if (id <= 0)
+            throw new ArgumentOutOfRangeException(nameof(id));
+        if (Id != 0)
+            throw new InvalidOperationException("Submission already has an ID.");
+        Id = id;
+    }
+
+    private Submission() { }
+
+    public Submission(Broker broker, Insured insured, string classOfBusiness,
+        decimal limit, DateOnly inceptionDate)
+    {
+        ArgumentNullException.ThrowIfNull(broker);
+        ArgumentNullException.ThrowIfNull(insured);
+        Broker = broker;
+        BrokerId = broker.Id;
+        Insured = insured;
+        InsuredId = insured.Id;
+        ClassOfBusiness = classOfBusiness;
+        Limit = limit;
+        InceptionDate = inceptionDate;
+    }
+}

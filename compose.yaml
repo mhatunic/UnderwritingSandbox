@@ -22,6 +22,7 @@ services:
       dockerfile: UnderwritingSandbox.Api/Dockerfile
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Underwriting: "Host=postgres;Port=5432;Database=underwriting;Username=underwriting;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     ports:
       - "127.0.0.1:5181:8080"
     depends_on:

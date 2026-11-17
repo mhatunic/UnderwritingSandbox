@@ -1,6 +1,6 @@
 export interface CreateSubmissionRequest {
   insuredName: string;
-  broker: string;
+  brokerId: number;
   classOfBusiness: string;
   limit: number;
   inceptionDate: string;

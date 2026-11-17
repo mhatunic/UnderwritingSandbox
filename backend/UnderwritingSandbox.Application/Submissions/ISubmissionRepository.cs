@@ -4,7 +4,7 @@ namespace UnderwritingSandbox.Application.Submissions;
 
 public interface ISubmissionRepository
 {
-    Submission Add(Submission submission);
+    Task<Submission> AddAsync(Submission submission);
 
-    IReadOnlyList<Submission> GetAll();
+    Task<IReadOnlyList<Submission>> GetAllAsync();
 }

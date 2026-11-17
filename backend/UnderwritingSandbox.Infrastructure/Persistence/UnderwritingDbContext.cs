@@ -1,11 +1,52 @@
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Domain.Submissions;
+using UnderwritingSandbox.Domain.Brokers;
+using UnderwritingSandbox.Domain.Insureds;
 
 namespace UnderwritingSandbox.Infrastructure.Persistence;
 
 public sealed class UnderwritingDbContext : DbContext
 {
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Broker> Brokers => Set<Broker>();
+    public DbSet<Insured> Insureds => Set<Insured>();
+
     public UnderwritingDbContext(DbContextOptions<UnderwritingDbContext> options)
         : base(options)
     {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Submission>(entity =>
+        {
+            entity.ToTable("Submissions");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).ValueGeneratedOnAdd();
+            entity.Property(s => s.ClassOfBusiness).IsRequired();
+            entity.Property(s => s.Status).IsRequired();
+            entity.Property(s => s.Limit).HasPrecision(18, 2);
+            entity.HasOne(s => s.Broker).WithMany().HasForeignKey(s => s.BrokerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.Insured).WithMany().HasForeignKey(s => s.InsuredId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Broker>(entity =>
+        {
+            entity.ToTable("Brokers");
+            entity.HasKey(broker => broker.Id);
+            entity.Property(broker => broker.Id).ValueGeneratedOnAdd();
+            entity.Property(broker => broker.Name).IsRequired();
+        });
+
+        modelBuilder.Entity<Insured>(entity =>
+        {
+            entity.ToTable("Insureds");
+            entity.HasKey(insured => insured.Id);
+            entity.Property(insured => insured.Id).ValueGeneratedOnAdd();
+            entity.Property(insured => insured.Name).IsRequired();
+        });
     }
 }

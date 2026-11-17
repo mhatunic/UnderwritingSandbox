@@ -1,32 +1,37 @@
 using UnderwritingSandbox.Domain.Submissions;
+using UnderwritingSandbox.Application.Brokers;
+using UnderwritingSandbox.Domain.Insureds;
 
 namespace UnderwritingSandbox.Application.Submissions;
 
 public sealed class CreateSubmissionHandler
 {
     private readonly ISubmissionRepository _repository;
+    private readonly IBrokerRepository _brokers;
 
-    public CreateSubmissionHandler(ISubmissionRepository repository)
+    public CreateSubmissionHandler(ISubmissionRepository repository, IBrokerRepository brokers)
     {
         _repository = repository;
+        _brokers = brokers;
     }
 
-    public Submission Handle(
+    public async Task<Submission?> HandleAsync(
         string insuredName,
-        string broker,
+        int brokerId,
         string classOfBusiness,
         decimal limit,
         DateOnly inceptionDate)
     {
+        var broker = await _brokers.FindAsync(brokerId);
+        if (broker is null) return null;
+
         var submission = new Submission(
-            0,
-            insuredName.Trim(),
-            broker.Trim(),
+            broker,
+            new Insured(insuredName),
             classOfBusiness.Trim(),
             limit,
-            inceptionDate,
-            "Submitted");
+            inceptionDate);
 
-        return _repository.Add(submission);
+        return await _repository.AddAsync(submission);
     }
 }

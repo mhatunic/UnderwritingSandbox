@@ -1,12 +1,40 @@
+using UnderwritingSandbox.Application.Brokers;
+using UnderwritingSandbox.Infrastructure.Brokers;
+using UnderwritingSandbox.Domain.Brokers;
+using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton<ISubmissionRepository, InMemorySubmissionStore>();
+builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddScoped<CreateSubmissionHandler>();
+builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
+
+var connectionString = builder.Configuration.GetConnectionString("Underwriting");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Underwriting is required.");
+
+builder.Services.AddDbContext<UnderwritingDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<UnderwritingDbContext>();
+    foreach (var name in new[] { "Adria Brokers", "Una Brokers", "Neretva Brokers" })
+    {
+        if (!await db.Brokers.AnyAsync(b => b.Name == name))
+            db.Brokers.Add(new Broker(name));
+    }
+    await db.SaveChangesAsync();
+}
+
+app.MapGet("/brokers", async (IBrokerRepository brokers) =>
+    Results.Ok((await brokers.GetAllAsync()).Select(b => new { b.Id, b.Name })));
+
 
 app.MapGet("/", () => "Hello World!");
 
@@ -16,10 +44,13 @@ app.MapGet("/health", () => Results.Ok(new
     service = "UnderwritingSandbox.Api"
 }));
 
-app.MapGet("/submissions", (ISubmissionRepository store) =>
-    Results.Ok(store.GetAll()));
+app.MapGet("/submissions", async (ISubmissionRepository store) =>
+{
+    var submissions = await store.GetAllAsync();
+    return Results.Ok(submissions.Select(SubmissionResponse.From));
+});
 
-app.MapPost("/submissions", IResult (
+app.MapPost("/submissions", async Task<IResult> (
     CreateSubmissionRequest request,
     CreateSubmissionHandler handler) =>
 {
@@ -28,8 +59,8 @@ app.MapPost("/submissions", IResult (
     if (string.IsNullOrWhiteSpace(request.InsuredName))
         errors["insuredName"] = ["Insured name je obavezan."];
 
-    if (string.IsNullOrWhiteSpace(request.Broker))
-        errors["broker"] = ["Broker je obavezan."];
+    if (request.BrokerId is null or <= 0)
+        errors["brokerId"] = ["Broker je obavezan."];
 
     if (string.IsNullOrWhiteSpace(request.ClassOfBusiness))
         errors["classOfBusiness"] = ["Class of business je obavezan."];
@@ -43,15 +74,21 @@ app.MapPost("/submissions", IResult (
     if (errors.Count > 0)
         return Results.ValidationProblem(errors);
 
-    var submission = handler.Handle(
+    var submission = await handler.HandleAsync(
         request.InsuredName!,
-        request.Broker!,
+        request.BrokerId!.Value,
         request.ClassOfBusiness!,
         request.Limit!.Value,
         request.InceptionDate!.Value
     );
 
-    return Results.Json(submission, statusCode: StatusCodes.Status201Created);
+    if (submission is null)
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["brokerId"] = ["Odabrani broker ne postoji."]
+        });
+
+    return Results.Json(SubmissionResponse.From(submission), statusCode: StatusCodes.Status201Created);
 });
 
 app.Run();

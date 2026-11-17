@@ -29,11 +29,19 @@
 
         <label>
           Broker
-          <input type="text" formControlName="broker" (input)="clearServerFieldError('broker')" />
-          @if (createForm.controls.broker.touched && createForm.controls.broker.invalid) {
-            <small>{{ createForm.controls.broker.hasError('whitespaceOnly') ? 'Broker ne može sadržavati samo razmake.' : 'Broker je obavezan.' }}</small>
+          <select formControlName="brokerId" (change)="clearServerFieldError('brokerId')">
+            <option [ngValue]="0">Odaberi brokera</option>
+            @for (broker of brokers(); track broker.id) {
+              <option [ngValue]="broker.id">{{ broker.name }}</option>
+            }
+          </select>
+          @if (brokersLoading()) { <small>Učitavam brokere…</small> }
+          @if (brokersError()) { <small>Nije moguće učitati brokere. Osvježi stranicu za novi pokušaj.</small> }
+          @if (!brokersLoading() && !brokersError() && brokers().length === 0) { <small>Nema dostupnih brokera.</small> }
+          @if (createForm.controls.brokerId.touched && createForm.controls.brokerId.invalid) {
+            <small>Odaberi brokera.</small>
           }
-          @if (serverFieldErrors().broker) { <small>{{ serverFieldErrors().broker }}</small> }
+          @if (serverFieldErrors().brokerId) { <small>{{ serverFieldErrors().brokerId }}</small> }
         </label>
 
         <label>

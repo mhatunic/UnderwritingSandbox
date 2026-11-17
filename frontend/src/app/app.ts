@@ -33,7 +33,7 @@ type CreateState =
   | { kind: 'success'; submissionId: number }
   | { kind: 'error'; message: string };
 
-type SubmissionField = 'insuredName' | 'broker' | 'classOfBusiness' | 'limit' | 'inceptionDate';
+type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate';
 type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
 
 const notWhitespaceOnly: ValidatorFn = (
@@ -55,6 +55,9 @@ export class App implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly formBuilder = inject(FormBuilder);
   private readonly submissionService = inject(SubmissionService);
+  protected readonly brokers = signal<{ id: number; name: string }[]>([]);
+  protected readonly brokersLoading = signal(true);
+  protected readonly brokersError = signal(false);
   protected readonly title = 'Underwriting Controls Sandbox';
   protected readonly health = signal<HealthState>({ kind: 'loading' });
   protected readonly submissionState = signal<SubmissionState>({ kind: 'loading' });
@@ -62,13 +65,17 @@ export class App implements OnInit {
   protected readonly serverFieldErrors = signal<SubmissionFieldErrors>({});
   protected readonly createForm = this.formBuilder.nonNullable.group({
     insuredName: ['', [Validators.required, notWhitespaceOnly]],
-    broker: ['', [Validators.required, notWhitespaceOnly]],
+    brokerId: [0, [Validators.required, Validators.min(1)]],
     classOfBusiness: ['', [Validators.required, notWhitespaceOnly]],
     limit: [0, [Validators.required, Validators.min(1)]],
     inceptionDate: ['', Validators.required],
   });
 
   ngOnInit(): void {
+    this.http.get<{ id: number; name: string }[]>('/brokers').subscribe({
+      next: (brokers) => { this.brokers.set(brokers); this.brokersLoading.set(false); },
+      error: () => { this.brokersError.set(true); this.brokersLoading.set(false); }
+    });
     this.http.get<HealthResponse>('/health').subscribe({
       next: (response) => this.health.set({ kind: 'success', response }),
       error: () => this.health.set({ kind: 'error' }),
@@ -109,7 +116,7 @@ export class App implements OnInit {
         this.createState.set({ kind: 'success', submissionId: submission.id });
         this.createForm.reset({
           insuredName: '',
-          broker: '',
+          brokerId: 0,
           classOfBusiness: '',
           limit: 0,
           inceptionDate: '',
@@ -150,7 +157,7 @@ export class App implements OnInit {
 
     return {
       insuredName: errors['insuredName']?.[0],
-      broker: errors['broker']?.[0],
+      brokerId: errors['brokerId']?.[0],
       classOfBusiness: errors['classOfBusiness']?.[0],
       limit: errors['limit']?.[0],
       inceptionDate: errors['inceptionDate']?.[0],

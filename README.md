@@ -87,8 +87,8 @@ Izmjene source koda nisu automatski dostupne u izgrađenim imageovima. Nakon izm
 Browser šalje `/health` i `/submissions` na frontend adresu. Nginx ih prosljeđuje na `api:8080` preko Compose mreže. `depends_on` pokreće API container prije frontenda, ali ne garantuje da je API spreman za requestove.
 
 PostgreSQL je pokrenut kao zaseban servis. API čeka njegov uspješan healthcheck,
-ali još koristi in-memory store: **submissioni i ID brojač se gube nakon restarta API procesa ili containera**.
-EF Core i povezivanje submissiona s bazom slijede u narednom koraku.
+i koristi EF Core za snimanje i čitanje submissiona u PostgreSQL-u.
+Prije prvog korištenja primijeni migracije na bazu. Podaci ostaju u named volumeu nakon restarta.
 RabbitMQ i Kafka još nisu dio aktivnog Compose setupa.
 
 ## PostgreSQL u Dockeru
@@ -140,7 +140,9 @@ importovane build konfiguracije ili sve tranzitivne zavisnosti.
 
 Za ovaj način potrebni su .NET 10 SDK i Node.js/npm kompatibilni s projektom. Ne pokreći lokalne procese i Docker servise na istim portovima istovremeno.
 
-Iz root foldera pokreni API:
+Za lokalni API postavi `ConnectionStrings__Underwriting` na konekciju prema
+`localhost:5432`, uključujući lozinku iz `.env`. Compose tu varijablu postavlja
+samo API containeru. Zatim iz root foldera pokreni API:
 
 ```bash
 dotnet run --project backend/UnderwritingSandbox.Api --launch-profile http
