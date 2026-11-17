@@ -39,6 +39,22 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Brokers", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Brokers.BrokerRegionApproval", b =>
+                {
+                    b.Property<int>("BrokerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsApproved")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("BrokerId", "Region");
+
+                    b.ToTable("BrokerRegionApprovals", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Insureds.Insured", b =>
                 {
                     b.Property<int>("Id")
@@ -92,6 +108,17 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.HasIndex("InsuredId");
 
                     b.ToTable("Submissions", (string)null);
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Brokers.BrokerRegionApproval", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Brokers.Broker", "Broker")
+                        .WithMany()
+                        .HasForeignKey("BrokerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Broker");
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>

@@ -10,6 +10,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
+    public DbSet<BrokerRegionApproval> BrokerRegionApprovals => Set<BrokerRegionApproval>();
 
     public UnderwritingDbContext(DbContextOptions<UnderwritingDbContext> options)
         : base(options)
@@ -19,6 +20,18 @@ public sealed class UnderwritingDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<BrokerRegionApproval>(entity =>
+        {
+            entity.ToTable("BrokerRegionApprovals");
+            entity.HasKey(approval => new { approval.BrokerId, approval.Region });
+            entity.Property(approval => approval.Region).IsRequired();
+            entity.Property(approval => approval.IsApproved).IsRequired();
+            entity.HasOne(approval => approval.Broker).WithMany()
+                .HasForeignKey(approval => approval.BrokerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<Submission>(entity =>
         {
             entity.ToTable("Submissions");
