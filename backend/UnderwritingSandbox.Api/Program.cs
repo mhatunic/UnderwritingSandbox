@@ -1,6 +1,6 @@
+using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Infrastructure.Brokers;
-using UnderwritingSandbox.Domain.Brokers;
 using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Api.Submissions;
@@ -10,6 +10,7 @@ using UnderwritingSandbox.Infrastructure.Submissions;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddScoped<CreateSubmissionHandler>();
+builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
@@ -24,12 +25,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<UnderwritingDbContext>();
-    foreach (var name in new[] { "Adria Brokers", "Una Brokers", "Neretva Brokers" })
-    {
-        if (!await db.Brokers.AnyAsync(b => b.Name == name))
-            db.Brokers.Add(new Broker(name));
-    }
-    await db.SaveChangesAsync();
+    await BrokerSeedData.SeedAsync(db);
 }
 
 app.MapGet("/brokers", async (IBrokerRepository brokers) =>

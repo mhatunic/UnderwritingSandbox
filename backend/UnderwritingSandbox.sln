@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnderwritingSandbox.Infrast
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnderwritingSandbox.ArchitectureTests", "UnderwritingSandbox.ArchitectureTests\UnderwritingSandbox.ArchitectureTests.csproj", "{6B114DBC-59E4-4E14-8069-363587B27F77}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnderwritingSandbox.UnitTests", "UnderwritingSandbox.UnitTests\UnderwritingSandbox.UnitTests.csproj", "{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -83,6 +85,18 @@ Global
 		{6B114DBC-59E4-4E14-8069-363587B27F77}.Release|x64.Build.0 = Release|Any CPU
 		{6B114DBC-59E4-4E14-8069-363587B27F77}.Release|x86.ActiveCfg = Release|Any CPU
 		{6B114DBC-59E4-4E14-8069-363587B27F77}.Release|x86.Build.0 = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|x64.Build.0 = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Debug|x86.Build.0 = Debug|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|x64.ActiveCfg = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|x64.Build.0 = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|x86.ActiveCfg = Release|Any CPU
+		{4AF6E8D3-1C92-4A4C-A0D9-4E9BB0A417C1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -122,7 +122,7 @@ koristi `localhost:5432`. Browser komunicira s API-jem, ne direktno s bazom.
 
 Ako je port zauzet, zaustavi drugi lokalni API ili Angular server koji koristi isti port, pa ponovi pokretanje. Ako API još nije spreman ili stranica prikazuje grešku, provjeri `docker compose ps` i `docker compose logs`.
 
-## Architecture testovi
+## Unit i architecture testovi
 
 Uz instaliran .NET 10 SDK, iz root foldera repozitorija pokreni:
 
@@ -131,6 +131,10 @@ dotnet test backend/UnderwritingSandbox.sln
 ```
 
 Prvi put je potreban pristup NuGetu za preuzimanje testnih paketa.
+`UnderwritingSandbox.UnitTests` provjerava Domain broker approval pravilo bez baze:
+approved → Passed, unapproved quote u Europe → Amber, unapproved bind → Failed,
+unknown broker → Failed. Nedostajući approval ili neispravan kontekst također daju Failed.
+
 `UnderwritingSandbox.ArchitectureTests` čita Domain `.csproj` i provjerava da
 nema project references, EF Core paketa ni ASP.NET Core paketa/frameworka ili Web SDK-a.
 Ovi testovi provjeravaju direktne deklaracije u tom fajlu; ne analiziraju
