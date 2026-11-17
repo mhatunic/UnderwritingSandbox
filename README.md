@@ -6,7 +6,7 @@ Razvojni projekat za učenje underwriting procesa i software engineeringa. Trenu
 
 - Git za kloniranje repozitorija.
 - Docker Desktop s pokrenutim Docker engineom i Docker Composeom.
-- Slobodni lokalni portovi `4200` i `5181`.
+- Slobodni lokalni portovi `4200`, `5181` i `5432`.
 - Internet veza pri prvom preuzimanju Docker imageova i dependencyja.
 
 Provjeri da Docker radi:
@@ -26,6 +26,15 @@ cd underwritingApp
 ```
 
 Ako si pri kloniranju koristio drugo ime foldera, koristi to ime u `cd` komandi.
+
+Prije prvog pokretanja kopiraj primjer lokalne konfiguracije:
+
+```bash
+cp .env.example .env
+```
+
+U `.env` postavi svoj lokalni `POSTGRES_PASSWORD`. `.env` je isključen iz Gita;
+`.env.example` je dio repozitorija. Ako `.env` već postoji, zadrži ga.
 
 Pokreni aplikaciju:
 
@@ -67,16 +76,42 @@ Izmjene source koda nisu automatski dostupne u izgrađenim imageovima. Nakon izm
 
 ## Kako su servisi povezani
 
-`compose.yaml` definiše dva servisa:
+`compose.yaml` definiše tri servisa:
 
 | Service | Uloga | Lokalna adresa |
 | --- | --- | --- |
 | `api` | ASP.NET Core API; sluša na portu 8080 unutar containera | `localhost:5181` |
 | `frontend` | Nginx poslužuje izgrađenu Angular aplikaciju na portu 80 unutar containera | `localhost:4200` |
+| `postgres` | PostgreSQL 18; baza `underwriting`, korisnik `underwriting` | `localhost:5432` |
 
 Browser šalje `/health` i `/submissions` na frontend adresu. Nginx ih prosljeđuje na `api:8080` preko Compose mreže. `depends_on` pokreće API container prije frontenda, ali ne garantuje da je API spreman za requestove.
 
-PostgreSQL, RabbitMQ i Kafka još nisu dio aktivnog Compose setupa. API trenutno koristi in-memory store: **submissioni i ID brojač se gube nakon restarta API procesa ili containera**.
+PostgreSQL je pokrenut kao zaseban servis. API čeka njegov uspješan healthcheck,
+ali još koristi in-memory store: **submissioni i ID brojač se gube nakon restarta API procesa ili containera**.
+EF Core i povezivanje submissiona s bazom slijede u narednom koraku.
+RabbitMQ i Kafka još nisu dio aktivnog Compose setupa.
+
+## PostgreSQL u Dockeru
+
+Za samostalno pokretanje baze i čekanje spremnosti:
+
+```bash
+docker compose up -d --wait postgres
+docker compose ps postgres
+docker compose exec postgres psql -U underwriting -d underwriting -c "SELECT current_database(), current_user;"
+```
+
+Named volume `postgres18_data` čuva podatke na `/var/lib/postgresql` unutar PostgreSQL 18 containera.
+`docker compose stop` i `docker compose down` zadržavaju volume.
+`docker compose down -v` briše volume i sve podatke baze.
+
+PostgreSQL image pri inicijalizaciji praznog volumea kreira bazu i korisnika.
+Naše aplikacijske tabele kasnije će kreirati EF Core migracije.
+Promjena `POSTGRES_PASSWORD` u `.env` nakon inicijalizacije ne mijenja lozinku
+postojećeg korisnika u bazi.
+
+API container će pristupati bazi na `postgres:5432`, a lokalni alat na računaru
+koristi `localhost:5432`. Browser komunicira s API-jem, ne direktno s bazom.
 
 ## Osnovna provjera
 

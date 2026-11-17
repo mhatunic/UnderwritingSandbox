@@ -1,4 +1,21 @@
 services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: underwriting
+      POSTGRES_USER: underwriting
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres18_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   api:
     build:
       context: ./backend
@@ -7,6 +24,9 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
     ports:
       - "127.0.0.1:5181:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   frontend:
     build:
@@ -15,3 +35,6 @@ services:
       - "127.0.0.1:4200:80"
     depends_on:
       - api
+
+volumes:
+  postgres18_data:
