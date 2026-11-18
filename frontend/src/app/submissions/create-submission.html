@@ -1,0 +1,100 @@
+  <section>
+    <h2>New submission</h2>
+    <p>* Obavezna polja</p>
+    <form [formGroup]="createForm" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <label>
+          Insured name <span aria-hidden="true">*</span>
+          <input type="text" aria-required="true" formControlName="insuredName" autocomplete="organization"
+            (input)="clearServerFieldError('insuredName')" />
+          @if (createForm.controls.insuredName.touched && createForm.controls.insuredName.invalid) {
+            <small>{{ createForm.controls.insuredName.hasError('whitespaceOnly') ? 'Insured name ne može sadržavati samo razmake.' : 'Insured name je obavezan.' }}</small>
+          }
+          @if (serverFieldErrors().insuredName) { <small>{{ serverFieldErrors().insuredName }}</small> }
+        </label>
+
+        <label>
+          Broker <span aria-hidden="true">*</span>
+          <select aria-required="true" formControlName="brokerId" (change)="clearServerFieldError('brokerId')">
+            <option [ngValue]="0">Odaberi brokera</option>
+            @for (broker of brokers(); track broker.id) {
+              <option [ngValue]="broker.id">{{ broker.name }}</option>
+            }
+          </select>
+          @if (brokersLoading()) { <small>Učitavam brokere…</small> }
+          @if (brokersError()) { <small>Nije moguće učitati brokere. Osvježi stranicu za novi pokušaj.</small> }
+          @if (!brokersLoading() && !brokersError() && brokers().length === 0) { <small>Nema dostupnih brokera.</small> }
+          @if (createForm.controls.brokerId.touched && createForm.controls.brokerId.invalid) {
+            <small>Odaberi brokera.</small>
+          }
+          @if (serverFieldErrors().brokerId) { <small>{{ serverFieldErrors().brokerId }}</small> }
+        </label>
+
+        <label>
+          Class of business <span aria-hidden="true">*</span>
+          <input type="text" aria-required="true" formControlName="classOfBusiness"
+            (input)="clearServerFieldError('classOfBusiness')" />
+          @if (createForm.controls.classOfBusiness.touched && createForm.controls.classOfBusiness.invalid) {
+            <small>{{ createForm.controls.classOfBusiness.hasError('whitespaceOnly') ? 'Class of business ne može sadržavati samo razmake.' : 'Class of business je obavezan.' }}</small>
+          }
+          @if (serverFieldErrors().classOfBusiness) { <small>{{ serverFieldErrors().classOfBusiness }}</small> }
+        </label>
+
+        <label>
+          Limit <span aria-hidden="true">*</span>
+          <input type="number" aria-required="true" formControlName="limit" min="1" step="1000"
+            (input)="clearServerFieldError('limit')" />
+          @if (createForm.controls.limit.touched && createForm.controls.limit.invalid) {
+            <small>Limit mora biti veći od nule.</small>
+          }
+          @if (serverFieldErrors().limit) { <small>{{ serverFieldErrors().limit }}</small> }
+        </label>
+
+        <label>
+          Inception date <span aria-hidden="true">*</span>
+          <input type="date" aria-required="true" formControlName="inceptionDate"
+            (input)="clearServerFieldError('inceptionDate')" />
+          @if (createForm.controls.inceptionDate.touched && createForm.controls.inceptionDate.invalid) {
+            <small>Inception date je obavezan.</small>
+          }
+          @if (serverFieldErrors().inceptionDate) { <small>{{ serverFieldErrors().inceptionDate }}</small> }
+        </label>
+      </div>
+
+      <div class="broker-check" aria-live="polite" aria-atomic="true">
+        <h3>Broker check — Quote · Europe</h3>
+        @let check = brokerCheck();
+        @if (check.kind === 'idle') {
+          <p>Odaberi brokera za provjeru.</p>
+        } @else if (check.kind === 'loading') {
+          <p>Provjeravam brokera…</p>
+        } @else if (check.kind === 'error') {
+          <p class="error-message">Provjera nije dostupna. Promijeni izbor brokera ili osvježi stranicu za novi pokušaj.</p>
+        } @else {
+          <span class="control-badge"
+            [class.control-passed]="check.response.status === 'Passed'"
+            [class.control-amber]="check.response.status === 'Amber'"
+            [class.control-failed]="check.response.status === 'Failed'">
+            {{ check.response.status }}
+          </span>
+          <p>{{ check.response.message }}</p>
+        }
+      </div>
+
+      @let currentCreateState = createState();
+      <div class="form-actions">
+        <button type="submit" [disabled]="createForm.invalid || currentCreateState.kind === 'saving' || currentCreateState.kind === 'success'">
+          {{ currentCreateState.kind === 'saving' ? 'Saving…' : 'Create submission' }}
+        </button>
+
+        <div aria-live="polite">
+          @if (currentCreateState.kind === 'success') {
+            <p class="success-message">Submission #{{ currentCreateState.submissionId }} je kreiran. <a routerLink="/submission-list">Otvori listu</a></p>
+          } @else if (currentCreateState.kind === 'error') {
+            <p class="error-message">{{ currentCreateState.message }}</p>
+          }
+        </div>
+      </div>
+    </form>
+  </section>
+

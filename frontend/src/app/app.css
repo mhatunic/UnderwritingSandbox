@@ -213,3 +213,9 @@ tbody tr:hover {
 .control-passed { color: #17633a; background: #dcfce7; }
 .control-amber { color: #854d0e; background: #fef3c7; }
 .control-failed { color: #991b1b; background: #fee2e2; }
+
+nav { display: flex; gap: 12px; margin: 24px 0; flex-wrap: wrap; }
+nav a { padding: 10px 16px; border-radius: 8px; color: #1e4fa3; text-decoration: none; }
+nav a.active { color: white; background: #2563c9; }
+a { color: #1e4fa3; }
+tr.created-row { background: #dcfce7; }

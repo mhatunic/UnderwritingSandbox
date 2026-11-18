@@ -1,0 +1,43 @@
+<section aria-live="polite">
+  <h2>Submissions</h2>
+  <p><a routerLink="/new-submission">New submission</a></p>
+  @if (createdSubmissionVisible()) {
+    <p class="success-message">Submission #{{ createdId }} je kreiran.</p>
+  }
+  @let currentSubmissionState = submissionState();
+
+  @if (currentSubmissionState.kind === 'loading') {
+    <p>Učitavam submissione…</p>
+  } @else if (currentSubmissionState.kind === 'error') {
+    <p class="error-message">Nije moguće učitati submissione.</p>
+  } @else if (currentSubmissionState.submissions.length === 0) {
+    <p>Trenutno nema submissiona.</p>
+  } @else {
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Insured</th>
+            <th scope="col">Broker</th>
+            <th scope="col">Class of business</th>
+            <th scope="col">Status</th>
+            <th scope="col">Inception date</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (submission of currentSubmissionState.submissions; track submission.id) {
+            <tr [class.created-row]="submission.id === createdId">
+              <td>{{ submission.id }}</td>
+              <td>{{ submission.insuredName }}</td>
+              <td>{{ submission.broker }}</td>
+              <td>{{ submission.classOfBusiness }}</td>
+              <td>{{ submission.status }}</td>
+              <td>{{ submission.inceptionDate }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

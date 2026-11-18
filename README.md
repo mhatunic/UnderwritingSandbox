@@ -116,9 +116,10 @@ koristi `localhost:5432`. Browser komunicira s API-jem, ne direktno s bazom.
 ## Osnovna provjera
 
 1. Otvori frontend i provjeri da API status kaže `Healthy`.
-2. Popuni formu i kreiraj submission; novi red bi se trebao pojaviti u tabeli.
-3. Pošalji praznu formu: trebale bi se prikazati validation poruke.
-4. Otvori `/submissions` na API adresi i pogledaj JSON listu.
+2. Otvori `http://localhost:4200/new-submission`. Polja označena zvjezdicom su obavezna.
+3. Prazna ili nevalidna forma ima disabled Save. Dodirni polje i napusti ga da vidiš inline grešku.
+4. Nakon validnog snimanja aplikacija otvara `/submission-list?created=ID`, učitava listu iz API-ja i označava novi red.
+5. Otvori `/submissions` na API adresi i pogledaj JSON listu.
 
 Ako je port zauzet, zaustavi drugi lokalni API ili Angular server koji koristi isti port, pa ponovi pokretanje. Ako API još nije spreman ili stranica prikazuje grešku, provjeri `docker compose ps` i `docker compose logs`.
 
