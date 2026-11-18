@@ -189,3 +189,27 @@ tbody tr:hover {
     flex-direction: column;
   }
 }
+
+.broker-check {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+}
+
+.broker-check h3 {
+  margin: 0 0 10px;
+  color: #243b53;
+  font-size: 1rem;
+}
+
+.control-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.control-passed { color: #17633a; background: #dcfce7; }
+.control-amber { color: #854d0e; background: #fef3c7; }
+.control-failed { color: #991b1b; background: #fee2e2; }

@@ -1,5 +1,9 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, map, Observable, of, startWith, switchMap } from 'rxjs';
+import { BrokerService } from './brokers/broker.service';
+import { BrokerCheckResponse } from './brokers/broker-check-response';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -16,6 +20,12 @@ interface HealthResponse {
   status: string;
   service: string;
 }
+
+type BrokerCheckState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'success'; response: BrokerCheckResponse }
+  | { kind: 'error' };
 
 type HealthState =
   | { kind: 'loading' }
@@ -52,6 +62,9 @@ const notWhitespaceOnly: ValidatorFn = (
   templateUrl: './app.html',
 })
 export class App implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly brokerService = inject(BrokerService);
+  protected readonly brokerCheck = signal<BrokerCheckState>({ kind: 'idle' });
   private readonly http = inject(HttpClient);
   private readonly formBuilder = inject(FormBuilder);
   private readonly submissionService = inject(SubmissionService);
@@ -72,6 +85,21 @@ export class App implements OnInit {
   });
 
   ngOnInit(): void {
+    this.createForm.controls.brokerId.valueChanges.pipe(
+      distinctUntilChanged(),
+      switchMap((brokerId): Observable<BrokerCheckState> => {
+        if (brokerId <= 0) return of({ kind: 'idle' });
+
+        return this.brokerService.checkAtQuote(brokerId).pipe(
+          map((response): BrokerCheckState => ({ kind: 'success', response })),
+          startWith<BrokerCheckState>({ kind: 'loading' }),
+          catchError(() => of<BrokerCheckState>({ kind: 'error' })),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((state) => this.brokerCheck.set(state));
+
+
     this.http.get<{ id: number; name: string }[]>('/brokers').subscribe({
       next: (brokers) => { this.brokers.set(brokers); this.brokersLoading.set(false); },
       error: () => { this.brokersError.set(true); this.brokersLoading.set(false); }

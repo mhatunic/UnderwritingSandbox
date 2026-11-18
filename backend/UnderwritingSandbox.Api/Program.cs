@@ -1,4 +1,6 @@
 using UnderwritingSandbox.Application.Controls;
+using UnderwritingSandbox.Api.Brokers;
+using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,25 @@ using (var scope = app.Services.CreateScope())
 
 app.MapGet("/brokers", async (IBrokerRepository brokers) =>
     Results.Ok((await brokers.GetAllAsync()).Select(b => new { b.Id, b.Name })));
+
+app.MapGet("/brokers/{brokerId:int}/check", async Task<IResult> (
+    int brokerId, string? stage, CheckBrokerHandler handler) =>
+{
+    if (!Enum.TryParse<ControlStage>(stage ?? "Quote", ignoreCase: true, out var parsedStage)
+        || !Enum.IsDefined(parsedStage))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["stage"] = ["Stage mora biti Quote ili Bind."]
+        });
+    }
+
+    const string region = "EUROPE";
+    var result = await handler.HandleAsync(brokerId, region, parsedStage);
+
+    return Results.Ok(new BrokerCheckResponse(
+        brokerId, region, parsedStage.ToString(), result.Status.ToString(), result.Message));
+});
 
 
 app.MapGet("/", () => "Hello World!");

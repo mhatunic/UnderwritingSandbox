@@ -75,6 +75,26 @@
         </label>
       </div>
 
+      <div class="broker-check" aria-live="polite" aria-atomic="true">
+        <h3>Broker check — Quote · Europe</h3>
+        @let check = brokerCheck();
+        @if (check.kind === 'idle') {
+          <p>Odaberi brokera za provjeru.</p>
+        } @else if (check.kind === 'loading') {
+          <p>Provjeravam brokera…</p>
+        } @else if (check.kind === 'error') {
+          <p class="error-message">Provjera nije dostupna. Promijeni izbor brokera ili osvježi stranicu za novi pokušaj.</p>
+        } @else {
+          <span class="control-badge"
+            [class.control-passed]="check.response.status === 'Passed'"
+            [class.control-amber]="check.response.status === 'Amber'"
+            [class.control-failed]="check.response.status === 'Failed'">
+            {{ check.response.status }}
+          </span>
+          <p>{{ check.response.message }}</p>
+        }
+      </div>
+
       @let currentCreateState = createState();
       <div class="form-actions">
         <button type="submit" [disabled]="currentCreateState.kind === 'saving'">
