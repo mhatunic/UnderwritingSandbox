@@ -18,6 +18,7 @@ builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddScoped<CreateSubmissionHandler>();
 builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
+builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();

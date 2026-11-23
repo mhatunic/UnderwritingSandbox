@@ -2,63 +2,84 @@
     <h2>New submission</h2>
     <p>* Obavezna polja</p>
     <form [formGroup]="createForm" (ngSubmit)="submit()">
+      @let fields = createForm.controls;
+      @let errors = serverFieldErrors();
       <div class="form-grid">
-        <label>
-          Insured name <span aria-hidden="true">*</span>
-          <input type="text" aria-required="true" formControlName="insuredName" autocomplete="organization"
+        <div class="submission-field">
+          @let insuredNameInvalid = fields.insuredName.touched && fields.insuredName.invalid;
+          <label for="insured-name">Insured name <span aria-hidden="true">*</span></label>
+          <input id="insured-name" type="text" aria-required="true" formControlName="insuredName"
+            autocomplete="organization" aria-describedby="insured-name-message"
+            [attr.aria-invalid]="insuredNameInvalid || !!errors.insuredName"
             (input)="clearServerFieldError('insuredName')" />
-          @if (createForm.controls.insuredName.touched && createForm.controls.insuredName.invalid) {
-            <small>{{ createForm.controls.insuredName.hasError('whitespaceOnly') ? 'Insured name ne može sadržavati samo razmake.' : 'Insured name je obavezan.' }}</small>
-          }
-          @if (serverFieldErrors().insuredName) { <small>{{ serverFieldErrors().insuredName }}</small> }
-        </label>
+          <small class="field-message" id="insured-name-message" aria-live="polite">
+            @if (errors.insuredName; as message) {
+              {{ message }}
+            } @else if (insuredNameInvalid) {
+              {{ fields.insuredName.hasError('whitespaceOnly') ? 'Insured name ne može sadržavati samo razmake.' : 'Insured name je obavezan.' }}
+            }
+          </small>
+        </div>
 
-        <label>
-          Broker <span aria-hidden="true">*</span>
-          <select aria-required="true" formControlName="brokerId" (change)="clearServerFieldError('brokerId')">
+        <div class="submission-field">
+          @let brokerIdInvalid = fields.brokerId.touched && fields.brokerId.invalid;
+          <label for="submission-broker">Broker <span aria-hidden="true">*</span></label>
+          <select id="submission-broker" aria-required="true" formControlName="brokerId"
+            aria-describedby="broker-message" [attr.aria-invalid]="brokerIdInvalid || !!errors.brokerId"
+            (change)="clearServerFieldError('brokerId')">
             <option [ngValue]="0">Odaberi brokera</option>
             @for (broker of brokers(); track broker.id) {
               <option [ngValue]="broker.id">{{ broker.name }}</option>
             }
           </select>
-          @if (brokersLoading()) { <small>Učitavam brokere…</small> }
-          @if (brokersError()) { <small>Nije moguće učitati brokere. Osvježi stranicu za novi pokušaj.</small> }
-          @if (!brokersLoading() && !brokersError() && brokers().length === 0) { <small>Nema dostupnih brokera.</small> }
-          @if (createForm.controls.brokerId.touched && createForm.controls.brokerId.invalid) {
-            <small>Odaberi brokera.</small>
-          }
-          @if (serverFieldErrors().brokerId) { <small>{{ serverFieldErrors().brokerId }}</small> }
-        </label>
+          <small class="field-message" id="broker-message" aria-live="polite"
+            [class.field-message-info]="brokersLoading()">
+            @if (brokersLoading()) { Učitavam brokere… }
+            @else if (brokersError()) { Nije moguće učitati brokere. Osvježi stranicu za novi pokušaj. }
+            @else if (brokers().length === 0) { Nema dostupnih brokera. }
+            @else if (errors.brokerId; as message) { {{ message }} }
+            @else if (brokerIdInvalid) { Odaberi brokera. }
+          </small>
+        </div>
 
-        <label>
-          Class of business <span aria-hidden="true">*</span>
-          <input type="text" aria-required="true" formControlName="classOfBusiness"
+        <div class="submission-field">
+          @let classOfBusinessInvalid = fields.classOfBusiness.touched && fields.classOfBusiness.invalid;
+          <label for="class-of-business">Class of business <span aria-hidden="true">*</span></label>
+          <input id="class-of-business" type="text" aria-required="true" formControlName="classOfBusiness"
+            aria-describedby="class-of-business-message" [attr.aria-invalid]="classOfBusinessInvalid || !!errors.classOfBusiness"
             (input)="clearServerFieldError('classOfBusiness')" />
-          @if (createForm.controls.classOfBusiness.touched && createForm.controls.classOfBusiness.invalid) {
-            <small>{{ createForm.controls.classOfBusiness.hasError('whitespaceOnly') ? 'Class of business ne može sadržavati samo razmake.' : 'Class of business je obavezan.' }}</small>
-          }
-          @if (serverFieldErrors().classOfBusiness) { <small>{{ serverFieldErrors().classOfBusiness }}</small> }
-        </label>
+          <small class="field-message" id="class-of-business-message" aria-live="polite">
+            @if (errors.classOfBusiness; as message) {
+              {{ message }}
+            } @else if (classOfBusinessInvalid) {
+              {{ fields.classOfBusiness.hasError('whitespaceOnly') ? 'Class of business ne može sadržavati samo razmake.' : 'Class of business je obavezan.' }}
+            }
+          </small>
+        </div>
 
-        <label>
-          Limit <span aria-hidden="true">*</span>
-          <input type="number" aria-required="true" formControlName="limit" min="1" step="1000"
+        <div class="submission-field">
+          @let limitInvalid = fields.limit.touched && fields.limit.invalid;
+          <label for="submission-limit">Limit <span aria-hidden="true">*</span></label>
+          <input id="submission-limit" type="number" aria-required="true" formControlName="limit" min="1" step="1000"
+            aria-describedby="limit-message" [attr.aria-invalid]="limitInvalid || !!errors.limit"
             (input)="clearServerFieldError('limit')" />
-          @if (createForm.controls.limit.touched && createForm.controls.limit.invalid) {
-            <small>Limit mora biti veći od nule.</small>
-          }
-          @if (serverFieldErrors().limit) { <small>{{ serverFieldErrors().limit }}</small> }
-        </label>
+          <small class="field-message" id="limit-message" aria-live="polite">
+            @if (errors.limit; as message) { {{ message }} }
+            @else if (limitInvalid) { Limit mora biti veći od nule. }
+          </small>
+        </div>
 
-        <label>
-          Inception date <span aria-hidden="true">*</span>
-          <input type="date" aria-required="true" formControlName="inceptionDate"
+        <div class="submission-field">
+          @let inceptionDateInvalid = fields.inceptionDate.touched && fields.inceptionDate.invalid;
+          <label for="inception-date">Inception date <span aria-hidden="true">*</span></label>
+          <input id="inception-date" type="date" aria-required="true" formControlName="inceptionDate"
+            aria-describedby="inception-date-message" [attr.aria-invalid]="inceptionDateInvalid || !!errors.inceptionDate"
             (input)="clearServerFieldError('inceptionDate')" />
-          @if (createForm.controls.inceptionDate.touched && createForm.controls.inceptionDate.invalid) {
-            <small>Inception date je obavezan.</small>
-          }
-          @if (serverFieldErrors().inceptionDate) { <small>{{ serverFieldErrors().inceptionDate }}</small> }
-        </label>
+          <small class="field-message" id="inception-date-message" aria-live="polite">
+            @if (errors.inceptionDate; as message) { {{ message }} }
+            @else if (inceptionDateInvalid) { Inception date je obavezan. }
+          </small>
+        </div>
       </div>
 
       <div class="broker-check" aria-live="polite" aria-atomic="true">
@@ -87,7 +108,7 @@
           {{ currentCreateState.kind === 'saving' ? 'Saving…' : 'Create submission' }}
         </button>
 
-        <div aria-live="polite">
+        <div class="submission-action-message" aria-live="polite">
           @if (currentCreateState.kind === 'success') {
             <p class="success-message">Submission #{{ currentCreateState.submissionId }} je kreiran. <a routerLink="/submission-list">Otvori listu</a></p>
           } @else if (currentCreateState.kind === 'error') {

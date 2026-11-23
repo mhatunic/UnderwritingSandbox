@@ -23,19 +23,33 @@ internal static class SubmissionEndpoints
         });
 
         app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
-            int id, ISubmissionRepository store, ControlsEngine engine, CancellationToken cancellationToken) =>
+            int id, string? stage, ISubmissionRepository store, ControlsEngine engine,
+            CancellationToken cancellationToken) =>
         {
+            var controlStage = stage?.Trim().ToUpperInvariant() switch
+            {
+                null or "QUOTE" => ControlStage.Quote,
+                "BIND" => ControlStage.Bind,
+                _ => (ControlStage?)null
+            };
+
+            if (controlStage is null)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["stage"] = ["Stage mora biti Quote ili Bind."]
+                });
+
             var submission = await store.FindAsync(id);
             if (submission is null)
                 return Results.NotFound();
 
             var report = await engine.EvaluateAsync(
-                new ControlContext(submission, brokerCheckRegion, ControlStage.Quote), cancellationToken);
+                new ControlContext(submission, brokerCheckRegion, controlStage.Value), cancellationToken);
 
             return Results.Ok(new
             {
                 submissionId = id,
-                stage = ControlStage.Quote.ToString(),
+                stage = controlStage.Value.ToString(),
                 overallStatus = report.OverallStatus.ToString(),
                 checks = report.Checks.Select(check => new
                 {

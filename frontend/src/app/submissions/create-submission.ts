@@ -44,7 +44,7 @@ const notWhitespaceOnly: ValidatorFn = (
 @Component({
   imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-create-submission',
-  styleUrl: '../app.css',
+  styleUrls: ['../app.css', './create-submission.css'],
   templateUrl: './create-submission.html',
 })
 export class CreateSubmissionPage implements OnInit {

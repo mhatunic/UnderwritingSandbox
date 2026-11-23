@@ -1,0 +1,73 @@
+.form-grid {
+  align-items: start;
+  row-gap: 8px;
+}
+
+.submission-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.submission-field label {
+  display: block;
+}
+
+.submission-field input,
+.submission-field select {
+  block-size: 44px;
+  min-inline-size: 0;
+  padding-block: 0;
+}
+
+.submission-field [aria-invalid='true'] {
+  border-color: #c64a4a;
+}
+
+.field-message {
+  display: block;
+  min-block-size: 2lh;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.field-message-info {
+  color: #52667a;
+}
+
+.broker-check {
+  min-block-size: 9rem;
+  margin-top: 8px;
+}
+
+.form-actions {
+  align-items: flex-start;
+}
+
+.form-actions button {
+  flex-shrink: 0;
+  min-inline-size: 11.5rem;
+}
+
+.submission-action-message {
+  min-block-size: 2lh;
+  min-inline-size: 0;
+  padding-block-start: 4px;
+  overflow-wrap: anywhere;
+}
+
+.submission-action-message p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .form-actions {
+    gap: 8px;
+  }
+
+  .submission-action-message {
+    min-block-size: 3lh;
+    padding-block-start: 0;
+  }
+}
