@@ -52,8 +52,9 @@
           <span class="control-badge"
             [class.control-passed]="controls.overallStatus === 'Passed'"
             [class.control-amber]="controls.overallStatus === 'Amber'"
-            [class.control-failed]="controls.overallStatus === 'Failed'">
-            {{ controls.overallStatus }}
+            [class.control-failed]="controls.overallStatus === 'Failed'"
+            [class.control-not-applicable]="controls.overallStatus === 'NotApplicable'">
+            {{ controls.overallStatus === 'NotApplicable' ? 'Not applicable' : controls.overallStatus }}
           </span>
         </p>
       </div>
@@ -75,8 +76,9 @@
                   <span class="control-badge"
                     [class.control-passed]="check.status === 'Passed'"
                     [class.control-amber]="check.status === 'Amber'"
-                    [class.control-failed]="check.status === 'Failed'">
-                    {{ check.status }}
+                    [class.control-failed]="check.status === 'Failed'"
+                    [class.control-not-applicable]="check.status === 'NotApplicable'">
+                    {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
                   </span>
                 </td>
                 <td>{{ check.message }}</td>

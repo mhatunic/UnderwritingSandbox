@@ -79,14 +79,14 @@ app.MapGet("/submissions/{id:int}", async Task<IResult> (int id, ISubmissionRepo
 });
 
 app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
-    int id, ISubmissionRepository store, ControlsEngine engine) =>
+    int id, ISubmissionRepository store, ControlsEngine engine, CancellationToken cancellationToken) =>
 {
     var submission = await store.FindAsync(id);
     if (submission is null)
         return Results.NotFound();
 
     var report = await engine.EvaluateAsync(
-        new ControlContext(submission, brokerCheckRegion, ControlStage.Quote));
+        new ControlContext(submission, brokerCheckRegion, ControlStage.Quote), cancellationToken);
 
     return Results.Ok(new
     {

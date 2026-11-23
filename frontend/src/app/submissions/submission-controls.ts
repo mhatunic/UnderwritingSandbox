@@ -1,4 +1,4 @@
-type ControlStatus = 'Passed' | 'Amber' | 'Failed';
+type ControlStatus = 'Passed' | 'Amber' | 'Failed' | 'NotApplicable';
 
 export interface SubmissionControls {
   submissionId: number;
