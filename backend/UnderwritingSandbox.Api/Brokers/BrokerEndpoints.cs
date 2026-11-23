@@ -15,7 +15,7 @@ internal static class BrokerEndpoints
             int brokerId, string? stage, CheckBrokerHandler handler) =>
         {
             if (!Enum.TryParse<ControlStage>(stage ?? "Quote", ignoreCase: true, out var parsedStage)
-                || !Enum.IsDefined(parsedStage))
+                || parsedStage is not (ControlStage.Quote or ControlStage.Bind))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {

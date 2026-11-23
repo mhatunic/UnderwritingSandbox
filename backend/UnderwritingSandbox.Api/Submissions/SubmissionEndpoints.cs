@@ -30,13 +30,14 @@ internal static class SubmissionEndpoints
             {
                 null or "QUOTE" => ControlStage.Quote,
                 "BIND" => ControlStage.Bind,
+                "NBI" => ControlStage.Nbi,
                 _ => (ControlStage?)null
             };
 
             if (controlStage is null)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["stage"] = ["Stage mora biti Quote ili Bind."]
+                    ["stage"] = ["Stage mora biti Quote, Bind ili NBI."]
                 });
 
             var submission = await store.FindAsync(id);
@@ -49,7 +50,7 @@ internal static class SubmissionEndpoints
             return Results.Ok(new
             {
                 submissionId = id,
-                stage = controlStage.Value.ToString(),
+                stage = controlStage == ControlStage.Nbi ? "NBI" : controlStage.Value.ToString(),
                 overallStatus = report.OverallStatus.ToString(),
                 checks = report.Checks.Select(check => new
                 {
