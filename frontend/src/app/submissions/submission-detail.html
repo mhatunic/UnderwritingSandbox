@@ -1,0 +1,93 @@
+<a class="detail-back-link" routerLink="/submission-list">
+  <span aria-hidden="true">←</span> Nazad na listu submissiona
+</a>
+
+<section aria-live="polite">
+  @let detail = state();
+
+  @if (detail.kind === 'loading') {
+    <p>Učitavam submission i kontrole…</p>
+  } @else if (detail.kind === 'not-found') {
+    <p class="error-message">Submission nije pronađen.</p>
+  } @else if (detail.kind === 'error') {
+    <p class="error-message">Nije moguće učitati submission.</p>
+  } @else {
+    <h2 class="detail-title">Submission #{{ detail.submission.id }}</h2>
+    @if (wasCreated(detail.submission.id)) {
+      <p class="success-message">Submission je kreiran.</p>
+    }
+
+    <dl class="detail-grid">
+      <div>
+        <dt>Insured</dt>
+        <dd>{{ detail.submission.insuredName }}</dd>
+      </div>
+      <div>
+        <dt>Broker</dt>
+        <dd>{{ detail.submission.broker }}</dd>
+      </div>
+      <div>
+        <dt>Class of business</dt>
+        <dd>{{ detail.submission.classOfBusiness }}</dd>
+      </div>
+      <div>
+        <dt>Limit</dt>
+        <dd>{{ detail.submission.limit }}</dd>
+      </div>
+      <div>
+        <dt>Inception date</dt>
+        <dd>{{ detail.submission.inceptionDate }}</dd>
+      </div>
+      <div>
+        <dt>Submission status</dt>
+        <dd><span class="submission-status">{{ detail.submission.status }}</span></dd>
+      </div>
+    </dl>
+
+    @if (detail.controls; as controls) {
+      <div class="detail-controls-heading">
+        <h3>Kontrole</h3>
+        <p>
+          <span>Ukupni rezultat za {{ controls.stage }}</span>
+          <span class="control-badge"
+            [class.control-passed]="controls.overallStatus === 'Passed'"
+            [class.control-amber]="controls.overallStatus === 'Amber'"
+            [class.control-failed]="controls.overallStatus === 'Failed'">
+            {{ controls.overallStatus }}
+          </span>
+        </p>
+      </div>
+
+      <div class="table-container detail-controls-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Kontrola</th>
+              <th scope="col">Rezultat</th>
+              <th scope="col">Poruka</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (check of controls.checks; track check.code) {
+              <tr>
+                <td>{{ check.code }}</td>
+                <td>
+                  <span class="control-badge"
+                    [class.control-passed]="check.status === 'Passed'"
+                    [class.control-amber]="check.status === 'Amber'"
+                    [class.control-failed]="check.status === 'Failed'">
+                    {{ check.status }}
+                  </span>
+                </td>
+                <td>{{ check.message }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="detail-controls-heading"><h3>Kontrole</h3></div>
+      <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
+    }
+  }
+</section>

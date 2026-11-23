@@ -70,6 +70,14 @@ app.MapGet("/submissions", async (ISubmissionRepository store) =>
     return Results.Ok(submissions.Select(SubmissionResponse.From));
 });
 
+app.MapGet("/submissions/{id:int}", async Task<IResult> (int id, ISubmissionRepository store) =>
+{
+    var submission = await store.FindAsync(id);
+    return submission is null
+        ? Results.NotFound()
+        : Results.Ok(SubmissionResponse.From(submission));
+});
+
 app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
     int id, ISubmissionRepository store, ControlsEngine engine) =>
 {

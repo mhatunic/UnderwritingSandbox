@@ -28,7 +28,7 @@
         <tbody>
           @for (submission of currentSubmissionState.submissions; track submission.id) {
             <tr [class.created-row]="submission.id === createdId">
-              <td>{{ submission.id }}</td>
+              <td><a [routerLink]="['/submissions', submission.id]">{{ submission.id }}</a></td>
               <td>{{ submission.insuredName }}</td>
               <td>{{ submission.broker }}</td>
               <td>{{ submission.classOfBusiness }}</td>
