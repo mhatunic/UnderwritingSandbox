@@ -1,5 +1,8 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Submissions;
+using UnderwritingSandbox.Domain.Brokers;
+using UnderwritingSandbox.Domain.Insureds;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Infrastructure.Persistence;
 
@@ -14,10 +17,44 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         _context = context;
     }
 
-    public async Task<Submission> AddAsync(Submission submission)
+    public async Task<Submission?> AddWithInsuredMatchAsync(
+        Broker broker,
+        string insuredName,
+        string classOfBusiness,
+        decimal limit,
+        DateOnly inceptionDate,
+        CancellationToken cancellationToken)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+
+        var normalizedName = await _context.Database.SqlQuery<string>($"""
+            SELECT lower(btrim(regexp_replace({insuredName}, '[[:space:]]+', ' ', 'g'))) AS "Value"
+            """)
+            .SingleAsync(cancellationToken);
+
+        // Serialize lookup and creation for requests that use the same normalized name.
+        await _context.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT pg_advisory_xact_lock(hashtextextended('insured-name:' || {normalizedName}, 0))
+            """, cancellationToken);
+
+        var matches = await _context.Insureds.FromSql($"""
+            SELECT * FROM "Insureds"
+            WHERE lower(btrim(regexp_replace("Name", '[[:space:]]+', ' ', 'g'))) = {normalizedName}
+            """)
+            .AsTracking()
+            .OrderBy(insured => insured.Id)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+
+        if (matches.Count > 1)
+            return null;
+
+        var insured = matches.Count == 1 ? matches[0] : new Insured(insuredName);
+        var submission = new Submission(broker, insured, classOfBusiness, limit, inceptionDate);
         _context.Submissions.Add(submission);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return submission;
     }
 

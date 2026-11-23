@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Submissions;
+using UnderwritingSandbox.Application.Insureds;
+using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 const string brokerCheckRegion = "EUROPE";
@@ -18,6 +20,7 @@ builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
+builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -64,6 +67,9 @@ app.MapGet("/health", () => Results.Ok(new
     service = "UnderwritingSandbox.Api"
 }));
 
+app.MapGet("/api/customers/review", async (ICustomerReviewQuery query, CancellationToken cancellationToken) =>
+    Results.Ok(await query.GetAsync(cancellationToken)));
+
 app.MapGet("/submissions", async (ISubmissionRepository store) =>
 {
     var submissions = await store.GetAllAsync();
@@ -104,7 +110,8 @@ app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
 
 app.MapPost("/submissions", async Task<IResult> (
     CreateSubmissionRequest request,
-    CreateSubmissionHandler handler) =>
+    CreateSubmissionHandler handler,
+    CancellationToken cancellationToken) =>
 {
     var errors = new Dictionary<string, string[]>();
 
@@ -126,21 +133,30 @@ app.MapPost("/submissions", async Task<IResult> (
     if (errors.Count > 0)
         return Results.ValidationProblem(errors);
 
-    var submission = await handler.HandleAsync(
+    var result = await handler.HandleAsync(
         request.InsuredName!,
         request.BrokerId!.Value,
         request.ClassOfBusiness!,
         request.Limit!.Value,
-        request.InceptionDate!.Value
+        request.InceptionDate!.Value,
+        cancellationToken
     );
 
-    if (submission is null)
-        return Results.ValidationProblem(new Dictionary<string, string[]>
+    return result switch
+    {
+        CreateSubmissionResult.Created created => Results.Json(
+            SubmissionResponse.From(created.Submission), statusCode: StatusCodes.Status201Created),
+        CreateSubmissionResult.InvalidBroker => Results.ValidationProblem(new Dictionary<string, string[]>
         {
             ["brokerId"] = ["Odabrani broker ne postoji."]
-        });
-
-    return Results.Json(SubmissionResponse.From(submission), statusCode: StatusCodes.Status201Created);
+        }),
+        CreateSubmissionResult.AmbiguousInsuredName => Results.ValidationProblem(
+            new Dictionary<string, string[]>
+            {
+                ["insuredName"] = ["Više klijenata ima ovo ime. Potreban je pregled zapisa."]
+            }, statusCode: StatusCodes.Status409Conflict),
+        _ => throw new InvalidOperationException("Unknown submission creation result.")
+    };
 });
 
 app.Run();

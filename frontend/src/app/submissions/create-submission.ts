@@ -116,7 +116,9 @@ export class CreateSubmissionPage implements OnInit {
         this.createState.set({
           kind: 'error',
           message:
-            error.status === 400
+            error.status === 409
+              ? 'Pronađeno je više klijenata s tim imenom. Zapise treba pregledati prije nastavka.'
+              : error.status === 400
               ? 'Backend je odbio submission podatke. Provjeri označena polja.'
               : 'Submission nije moguće kreirati. Provjeri vezu s API-jem i pokušaj ponovo.',
         });
