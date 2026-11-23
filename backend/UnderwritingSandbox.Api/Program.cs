@@ -9,10 +9,14 @@ using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
+const string brokerCheckRegion = "EUROPE";
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddScoped<CreateSubmissionHandler>();
 builder.Services.AddScoped<CheckBrokerHandler>();
+builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
+builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
@@ -45,11 +49,10 @@ app.MapGet("/brokers/{brokerId:int}/check", async Task<IResult> (
         });
     }
 
-    const string region = "EUROPE";
-    var result = await handler.HandleAsync(brokerId, region, parsedStage);
+    var result = await handler.HandleAsync(brokerId, brokerCheckRegion, parsedStage);
 
     return Results.Ok(new BrokerCheckResponse(
-        brokerId, region, parsedStage.ToString(), result.Status.ToString(), result.Message));
+        brokerId, brokerCheckRegion, parsedStage.ToString(), result.Status.ToString(), result.Message));
 });
 
 
@@ -65,6 +68,30 @@ app.MapGet("/submissions", async (ISubmissionRepository store) =>
 {
     var submissions = await store.GetAllAsync();
     return Results.Ok(submissions.Select(SubmissionResponse.From));
+});
+
+app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
+    int id, ISubmissionRepository store, ControlsEngine engine) =>
+{
+    var submission = await store.FindAsync(id);
+    if (submission is null)
+        return Results.NotFound();
+
+    var report = await engine.EvaluateAsync(
+        new ControlContext(submission, brokerCheckRegion, ControlStage.Quote));
+
+    return Results.Ok(new
+    {
+        submissionId = id,
+        stage = ControlStage.Quote.ToString(),
+        overallStatus = report.OverallStatus.ToString(),
+        checks = report.Checks.Select(check => new
+        {
+            code = check.Code,
+            status = check.Result.Status.ToString(),
+            message = check.Result.Message
+        })
+    });
 });
 
 app.MapPost("/submissions", async Task<IResult> (

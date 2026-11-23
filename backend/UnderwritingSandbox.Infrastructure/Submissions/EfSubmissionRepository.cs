@@ -23,12 +23,17 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
 
     public async Task<IReadOnlyList<Submission>> GetAllAsync()
     {
-        return await _context.Submissions
-            .AsNoTracking()
-            .Include(s => s.Broker)
-            .Include(s => s.Insured)
-            .AsSingleQuery()
+        return await ReadSubmissions()
             .OrderBy(s => s.Id)
             .ToListAsync();
     }
+
+    public Task<Submission?> FindAsync(int id) =>
+        ReadSubmissions().SingleOrDefaultAsync(s => s.Id == id);
+
+    private IQueryable<Submission> ReadSubmissions() => _context.Submissions
+        .AsNoTracking()
+        .Include(s => s.Broker)
+        .Include(s => s.Insured)
+        .AsSingleQuery();
 }
