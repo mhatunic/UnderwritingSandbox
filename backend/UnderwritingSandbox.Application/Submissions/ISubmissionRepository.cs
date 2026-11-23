@@ -7,4 +7,6 @@ public interface ISubmissionRepository
     Task<Submission> AddAsync(Submission submission);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();
+
+    Task<Submission?> FindAsync(int id);
 }

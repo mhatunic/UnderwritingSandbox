@@ -4,5 +4,6 @@ public enum ControlStatus
 {
     Passed,
     Amber,
-    Failed
+    Failed,
+    NotApplicable
 }

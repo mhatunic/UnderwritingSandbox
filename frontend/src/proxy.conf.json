@@ -2,8 +2,12 @@
   "/health": {
     "target": "http://127.0.0.1:5181"
   },
-  "/submissions": {
+  "^/submissions(?:\\?.*)?$": {
     "target": "http://127.0.0.1:5181"
+  },
+  "/api/submissions/": {
+    "target": "http://127.0.0.1:5181",
+    "pathRewrite": { "^/api": "" }
   },
   "/brokers": {
     "target": "http://127.0.0.1:5181"

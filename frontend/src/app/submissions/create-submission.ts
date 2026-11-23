@@ -105,7 +105,7 @@ export class CreateSubmissionPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (submission) => {
         this.createState.set({ kind: 'success', submissionId: submission.id });
-        void this.router.navigate(['/submission-list'], {
+        void this.router.navigate(['/submissions', submission.id], {
           queryParams: { created: submission.id },
         });
       },
