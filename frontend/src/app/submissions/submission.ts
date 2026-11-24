@@ -1,3 +1,12 @@
+export interface RiskLocationInput {
+  name: string;
+  countryCode: string;
+}
+
+export interface RiskLocation extends RiskLocationInput {
+  id: number;
+}
+
 export interface Submission {
   id: number;
   insuredName: string;
@@ -7,4 +16,5 @@ export interface Submission {
   limit: number;
   inceptionDate: string;
   status: string;
+  riskLocations: RiskLocation[];
 }

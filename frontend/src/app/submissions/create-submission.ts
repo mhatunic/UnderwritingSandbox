@@ -8,6 +8,8 @@ import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
+  FormControl,
+  FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -30,9 +32,11 @@ type CreateState =
   | { kind: 'success'; submissionId: number }
   | { kind: 'error'; message: string };
 
+type RiskLocationField = `riskLocations[${number}].${'name' | 'countryCode'}`;
 type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate'
-  | 'proposedInsurerLegalEntityCode';
+  | 'proposedInsurerLegalEntityCode' | RiskLocationField;
 type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
+type RiskLocationForm = FormGroup<{ name: FormControl<string>; countryCode: FormControl<string> }>;
 type LegalEntityState =
   | { kind: 'loading' }
   | { kind: 'success'; entries: InsurerLegalEntity[] }
@@ -75,6 +79,7 @@ export class CreateSubmissionPage implements OnInit {
     proposedInsurerLegalEntityCode: ['', Validators.required],
     limit: [0, [Validators.required, Validators.min(1)]],
     inceptionDate: ['', Validators.required],
+    riskLocations: this.formBuilder.nonNullable.array<RiskLocationForm>([]),
   });
 
   ngOnInit(): void {
@@ -140,6 +145,26 @@ export class CreateSubmissionPage implements OnInit {
     });
   }
 
+  protected addRiskLocation(): void {
+    this.createForm.controls.riskLocations.push(this.formBuilder.nonNullable.group({
+      name: ['', [Validators.required, notWhitespaceOnly]],
+      countryCode: ['', [Validators.required, Validators.pattern(/^\s*[a-zA-Z]{2}\s*$/)]],
+    }));
+  }
+
+  protected riskLocationField(index: number, field: 'name' | 'countryCode'): RiskLocationField {
+    return `riskLocations[${index}].${field}`;
+  }
+
+  protected removeRiskLocation(index: number): void {
+    this.createForm.controls.riskLocations.removeAt(index);
+    this.serverFieldErrors.update((errors) => Object.fromEntries(
+      Object.entries(errors).filter(([key]) => !key.startsWith('riskLocations[')),
+    ));
+
+    if (this.createState().kind === 'error') this.createState.set({ kind: 'idle' });
+  }
+
   protected clearServerFieldError(field: SubmissionField): void {
     this.serverFieldErrors.update((currentErrors) => {
       const updatedErrors = { ...currentErrors };
@@ -158,13 +183,6 @@ export class CreateSubmissionPage implements OnInit {
       return {};
     }
 
-    return {
-      insuredName: errors['insuredName']?.[0],
-      brokerId: errors['brokerId']?.[0],
-      classOfBusiness: errors['classOfBusiness']?.[0],
-      limit: errors['limit']?.[0],
-      inceptionDate: errors['inceptionDate']?.[0],
-      proposedInsurerLegalEntityCode: errors['proposedInsurerLegalEntityCode']?.[0],
-    };
+    return Object.fromEntries(Object.entries(errors).map(([key, messages]) => [key, messages[0]]));
   }
 }

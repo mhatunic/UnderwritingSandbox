@@ -6,5 +6,8 @@ public sealed record CreateSubmissionRequest(
     string? ClassOfBusiness,
     decimal? Limit,
     DateOnly? InceptionDate,
-    string? ProposedInsurerLegalEntityCode
+    string? ProposedInsurerLegalEntityCode,
+    RiskLocationRequest?[]? RiskLocations
 );
+
+public sealed record RiskLocationRequest(string? Name, string? CountryCode);

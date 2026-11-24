@@ -1,6 +1,7 @@
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
+using UnderwritingSandbox.Domain.Submissions;
 
 namespace UnderwritingSandbox.Api.Submissions;
 
@@ -83,6 +84,16 @@ internal static class SubmissionEndpoints
             if (request.InceptionDate is null)
                 errors["inceptionDate"] = ["Inception date je obavezan."];
 
+            var locations = request.RiskLocations ?? [];
+            for (var index = 0; index < locations.Length; index++)
+            {
+                var location = locations[index];
+                if (string.IsNullOrWhiteSpace(location?.Name))
+                    errors[$"riskLocations[{index}].name"] = ["Unesi naziv lokacije."];
+                if (!RiskLocation.HasValidCountryCode(location?.CountryCode))
+                    errors[$"riskLocations[{index}].countryCode"] = ["Unesi dvoslovni kod države, npr. BA."];
+            }
+
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
@@ -93,6 +104,7 @@ internal static class SubmissionEndpoints
                 request.Limit!.Value,
                 request.InceptionDate!.Value,
                 request.ProposedInsurerLegalEntityCode,
+                locations.Select(location => new RiskLocationInput(location!.Name!, location!.CountryCode!)).ToArray(),
                 cancellationToken
             );
 

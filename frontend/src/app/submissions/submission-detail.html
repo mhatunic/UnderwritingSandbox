@@ -44,6 +44,24 @@
       </div>
     </dl>
 
+    <h3>Risk locations</h3>
+    @if (detail.submission.riskLocations.length === 0) {
+      <p>Nema sačuvanih lokacija rizika.</p>
+    } @else {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th scope="col">Naziv lokacije</th><th scope="col">Država</th></tr>
+          </thead>
+          <tbody>
+            @for (location of detail.submission.riskLocations; track location.id) {
+              <tr><td>{{ location.name }}</td><td>{{ location.countryCode }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
     @if (detail.controls; as controls) {
       <div class="detail-controls-heading">
         <h3>Kontrole</h3>

@@ -13,6 +13,7 @@ public interface ISubmissionRepository
         decimal limit,
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
+        IReadOnlyList<RiskLocationInput> riskLocations,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();

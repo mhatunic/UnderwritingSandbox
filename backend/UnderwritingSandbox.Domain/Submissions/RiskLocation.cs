@@ -15,10 +15,16 @@ public sealed class RiskLocation
         ArgumentException.ThrowIfNullOrWhiteSpace(countryCode);
 
         var normalizedCountryCode = countryCode.Trim();
-        if (normalizedCountryCode.Length != 2 || !normalizedCountryCode.All(char.IsAsciiLetter))
+        if (!HasValidCountryCode(normalizedCountryCode))
             throw new ArgumentException("Country code must contain two ASCII letters.", nameof(countryCode));
 
         Name = name.Trim();
         CountryCode = normalizedCountryCode.ToUpperInvariant();
+    }
+
+    public static bool HasValidCountryCode(string? countryCode)
+    {
+        var trimmed = countryCode?.Trim();
+        return trimmed is { Length: 2 } && trimmed.All(char.IsAsciiLetter);
     }
 }
