@@ -6,10 +6,19 @@ public sealed class LicensingOptions
 {
     public const string SectionName = "Licensing";
 
+    public List<LicensingLegalEntityOptions?> LegalEntities { get; init; } = [];
     public List<LicensingRuleOptions?> Rules { get; init; } = [];
 
+    public static string NormalizeIdentifier(string value) => value.Trim().ToUpperInvariant();
+
     public static (string Location, string LegalEntity) NormalizeKey(string location, string legalEntity) =>
-        (location.Trim().ToUpperInvariant(), legalEntity.Trim().ToUpperInvariant());
+        (NormalizeIdentifier(location), NormalizeIdentifier(legalEntity));
+}
+
+public sealed class LicensingLegalEntityOptions
+{
+    public string? Code { get; init; }
+    public string? Name { get; init; }
 }
 
 public sealed class LicensingRuleOptions

@@ -11,6 +11,24 @@ internal sealed class LicensingOptionsValidator : IValidateOptions<LicensingOpti
             return ValidateOptionsResult.Fail("Licensing:Rules must contain at least one rule.");
 
         var failures = new List<string>();
+        var legalEntityCodes = new HashSet<string>();
+        if (options.LegalEntities is not { Count: > 0 })
+            return ValidateOptionsResult.Fail("Licensing:LegalEntities must contain at least one legal entity.");
+
+        for (var index = 0; index < options.LegalEntities.Count; index++)
+        {
+            var entry = options.LegalEntities[index];
+            var path = $"Licensing:LegalEntities:{index}";
+
+            if (string.IsNullOrWhiteSpace(entry?.Code))
+                failures.Add($"{path}:Code is required.");
+            else if (!legalEntityCodes.Add(LicensingOptions.NormalizeIdentifier(entry.Code)))
+                failures.Add($"{path}:Code duplicates an existing legal entity.");
+
+            if (string.IsNullOrWhiteSpace(entry?.Name))
+                failures.Add($"{path}:Name is required.");
+        }
+
         var combinations = new HashSet<(string Location, string LegalEntity)>();
 
         for (var index = 0; index < options.Rules.Count; index++)
@@ -30,6 +48,8 @@ internal sealed class LicensingOptionsValidator : IValidateOptions<LicensingOpti
                 failures.Add($"{path}:UnderwriterLocation is required.");
             if (string.IsNullOrEmpty(legalEntity))
                 failures.Add($"{path}:LegalEntity is required.");
+            else if (!legalEntityCodes.Contains(LicensingOptions.NormalizeIdentifier(legalEntity)))
+                failures.Add($"{path}:LegalEntity must refer to a code in Licensing:LegalEntities.");
             if (rule.Decision is not { } decision || !Enum.IsDefined(decision))
                 failures.Add($"{path}:Decision must be Allowed, NotAllowed, or NotApplicable.");
 

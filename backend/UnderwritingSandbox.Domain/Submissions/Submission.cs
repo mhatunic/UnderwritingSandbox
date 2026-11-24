@@ -11,6 +11,7 @@ public sealed class Submission
     public int InsuredId { get; private set; }
     public Insured Insured { get; private set; } = null!;
     public string ClassOfBusiness { get; private set; } = "";
+    public string? ProposedInsurerLegalEntityCode { get; private set; }
     public decimal Limit { get; private set; }
     public DateOnly InceptionDate { get; private set; }
     public string Status { get; private set; } = "Submitted";
