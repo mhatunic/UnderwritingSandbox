@@ -110,6 +110,29 @@
   white-space: normal;
 }
 
+.detail-location-checks {
+  min-width: 15rem;
+  white-space: normal;
+}
+
+.detail-location-checks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-location-checks li + li {
+  margin-top: 10px;
+}
+
+.detail-location-checks .control-badge {
+  margin-inline-start: 8px;
+}
+
+.detail-location-checks p {
+  margin: 4px 0 0;
+}
+
 .detail-nbi-check {
   display: flex;
   align-items: center;

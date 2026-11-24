@@ -9,10 +9,12 @@ using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
 using UnderwritingSandbox.Application.Submissions;
+using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.Persistence;
+using UnderwritingSandbox.Infrastructure.RiskLocations;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 const string brokerCheckRegion = "EUROPE";
@@ -24,6 +26,7 @@ builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
+builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
@@ -39,6 +42,15 @@ builder.Services.AddSingleton<IInsurerLegalEntityCatalog>(services =>
 builder.Services.AddSingleton<IUnderwriterLocationProvider>(services =>
     new ConfiguredUnderwriterLocationProvider(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
 builder.Services.AddScoped<CheckLicensingHandler>();
+builder.Services.AddOptions<RiskLocationCountryOptions>()
+    .BindConfiguration(RiskLocationCountryOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .Validate(options => options.Countries is { Count: > 0 } && options.Countries.All(rule =>
+        rule.Key.Length == 2 && rule.Key.All(letter => letter is >= 'A' and <= 'Z') &&
+        rule.Value is ControlStatus.Passed or ControlStatus.Amber or ControlStatus.Failed),
+        "RiskLocationControls:Countries must contain two-letter country codes and Passed, Amber or Failed statuses.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IRiskLocationCountryLookup>(services =>
+    new ConfiguredRiskLocationCountryLookup(services.GetRequiredService<IOptions<RiskLocationCountryOptions>>().Value));
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -51,6 +63,7 @@ var app = builder.Build();
 
 // Initialize the rule matrix at startup so it changes only when the API restarts.
 app.Services.GetRequiredService<ILicensingRuleLookup>();
+app.Services.GetRequiredService<IRiskLocationCountryLookup>();
 
 using (var scope = app.Services.CreateScope())
 {

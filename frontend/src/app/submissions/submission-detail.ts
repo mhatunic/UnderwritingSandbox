@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
@@ -33,6 +33,29 @@ export class SubmissionDetailPage implements OnInit {
   private readonly refreshRequested = new Subject<void>();
   protected readonly state = signal<DetailState>({ kind: 'loading' });
   protected readonly editingLocations = signal(false);
+  protected readonly ragLabels: Record<SubmissionControlCheck['status'], string> = {
+    Passed: 'Green',
+    Amber: 'Amber',
+    Failed: 'Red',
+    NotApplicable: 'Not applicable',
+  };
+  private readonly checks = computed(() => {
+    const detail = this.state();
+    return detail.kind === 'success' ? detail.controls?.checks ?? [] : [];
+  });
+  protected readonly submissionChecks = computed(() =>
+    this.checks().filter((check) => check.riskLocationId == null));
+  protected readonly locationChecks = computed(() => {
+    const byLocation = new Map<number, SubmissionControlCheck[]>();
+    for (const check of this.checks()) {
+      if (check.riskLocationId == null) continue;
+
+      const matches = byLocation.get(check.riskLocationId);
+      if (matches) matches.push(check);
+      else byLocation.set(check.riskLocationId, [check]);
+    }
+    return byLocation;
+  });
 
   ngOnInit(): void {
     this.route.paramMap.pipe(

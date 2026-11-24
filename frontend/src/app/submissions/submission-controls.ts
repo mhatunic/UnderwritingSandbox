@@ -4,6 +4,7 @@ export type ControlStage = 'Quote' | 'Bind' | 'NBI';
 
 export interface SubmissionControlCheck {
   code: string;
+  riskLocationId?: number | null;
   status: ControlStatus;
   message: string;
 }

@@ -56,6 +56,7 @@ internal static class SubmissionEndpoints
                 checks = report.Checks.Select(check => new
                 {
                     code = check.Code,
+                    riskLocationId = check.RiskLocationId,
                     status = check.Result.Status.ToString(),
                     message = check.Result.Message
                 })
