@@ -9,7 +9,9 @@ public sealed class RiskLocation
 
     private RiskLocation() { }
 
-    internal RiskLocation(string name, string countryCode)
+    internal RiskLocation(string name, string countryCode) => ChangeDetails(name, countryCode);
+
+    internal void ChangeDetails(string name, string countryCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(countryCode);
@@ -28,3 +30,5 @@ public sealed class RiskLocation
         return trimmed is { Length: 2 } && trimmed.All(char.IsAsciiLetter);
     }
 }
+
+public sealed record RiskLocationEdit(int? Id, string Name, string CountryCode);
