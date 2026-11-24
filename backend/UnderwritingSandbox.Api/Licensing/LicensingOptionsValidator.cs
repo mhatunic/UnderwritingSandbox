@@ -11,6 +11,9 @@ internal sealed class LicensingOptionsValidator : IValidateOptions<LicensingOpti
             return ValidateOptionsResult.Fail("Licensing:Rules must contain at least one rule.");
 
         var failures = new List<string>();
+        if (string.IsNullOrWhiteSpace(options.DemoUnderwriterLocation))
+            failures.Add("Licensing:DemoUnderwriterLocation is required.");
+
         var legalEntityCodes = new HashSet<string>();
         if (options.LegalEntities is not { Count: > 0 })
             return ValidateOptionsResult.Fail("Licensing:LegalEntities must contain at least one legal entity.");

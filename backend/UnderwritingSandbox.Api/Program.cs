@@ -23,6 +23,7 @@ builder.Services.AddScoped<CreateSubmissionHandler>();
 builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
+builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
@@ -35,6 +36,8 @@ builder.Services.AddSingleton<ILicensingRuleLookup>(services =>
     new ConfiguredLicensingRuleLookup(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
 builder.Services.AddSingleton<IInsurerLegalEntityCatalog>(services =>
     new ConfiguredInsurerLegalEntityCatalog(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
+builder.Services.AddSingleton<IUnderwriterLocationProvider>(services =>
+    new ConfiguredUnderwriterLocationProvider(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
 builder.Services.AddScoped<CheckLicensingHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
