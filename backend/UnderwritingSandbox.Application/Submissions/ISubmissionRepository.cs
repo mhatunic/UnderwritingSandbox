@@ -12,6 +12,7 @@ public interface ISubmissionRepository
         string classOfBusiness,
         decimal limit,
         DateOnly inceptionDate,
+        string? proposedInsurerLegalEntityCode,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();

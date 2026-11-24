@@ -3,6 +3,7 @@ export interface Submission {
   insuredName: string;
   broker: string;
   classOfBusiness: string;
+  proposedInsurerLegalEntityCode: string | null;
   limit: number;
   inceptionDate: string;
   status: string;

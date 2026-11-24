@@ -23,6 +23,7 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         string classOfBusiness,
         decimal limit,
         DateOnly inceptionDate,
+        string? proposedInsurerLegalEntityCode,
         CancellationToken cancellationToken)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(
@@ -51,7 +52,8 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
             return null;
 
         var insured = matches.Count == 1 ? matches[0] : new Insured(insuredName);
-        var submission = new Submission(broker, insured, classOfBusiness, limit, inceptionDate);
+        var submission = new Submission(
+            broker, insured, classOfBusiness, limit, inceptionDate, proposedInsurerLegalEntityCode);
         _context.Submissions.Add(submission);
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

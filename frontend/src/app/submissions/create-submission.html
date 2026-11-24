@@ -80,6 +80,30 @@
             @else if (inceptionDateInvalid) { Inception date je obavezan. }
           </small>
         </div>
+
+        <div class="submission-field">
+          @let legalEntities = legalEntityState();
+          @let legalEntityInvalid = fields.proposedInsurerLegalEntityCode.touched && fields.proposedInsurerLegalEntityCode.invalid;
+          <label for="proposed-insurer">Predloženi osiguravač <span aria-hidden="true">*</span></label>
+          <select id="proposed-insurer" aria-required="true" formControlName="proposedInsurerLegalEntityCode"
+            aria-describedby="proposed-insurer-message" [attr.aria-invalid]="legalEntityInvalid || !!errors.proposedInsurerLegalEntityCode"
+            (change)="clearServerFieldError('proposedInsurerLegalEntityCode')">
+            <option value="">Odaberi osiguravača</option>
+            @if (legalEntities.kind === 'success') {
+              @for (entity of legalEntities.entries; track entity.code) {
+                <option [value]="entity.code">{{ entity.name }}</option>
+              }
+            }
+          </select>
+          <small class="field-message" id="proposed-insurer-message" aria-live="polite"
+            [class.field-message-info]="legalEntities.kind === 'loading'">
+            @if (legalEntities.kind === 'loading') { Učitavam osiguravače… }
+            @else if (legalEntities.kind === 'error') { Nije moguće učitati osiguravače. Osvježi stranicu. }
+            @else if (legalEntities.entries.length === 0) { Nema dostupnih osiguravača. }
+            @else if (errors.proposedInsurerLegalEntityCode; as message) { {{ message }} }
+            @else if (legalEntityInvalid) { Odaberi predloženog osiguravača. }
+          </small>
+        </div>
       </div>
 
       <div class="broker-check" aria-live="polite" aria-atomic="true">

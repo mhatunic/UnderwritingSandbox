@@ -15,6 +15,7 @@ import {
 } from '@angular/forms';
 
 import { SubmissionService } from './submission.service';
+import { InsurerLegalEntity, LicensingService } from '../licensing/licensing.service';
 
 type BrokerCheckState =
   | { kind: 'idle' }
@@ -29,8 +30,13 @@ type CreateState =
   | { kind: 'success'; submissionId: number }
   | { kind: 'error'; message: string };
 
-type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate';
+type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate'
+  | 'proposedInsurerLegalEntityCode';
 type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
+type LegalEntityState =
+  | { kind: 'loading' }
+  | { kind: 'success'; entries: InsurerLegalEntity[] }
+  | { kind: 'error' };
 
 const notWhitespaceOnly: ValidatorFn = (
   control: AbstractControl,
@@ -55,15 +61,18 @@ export class CreateSubmissionPage implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly formBuilder = inject(FormBuilder);
   private readonly submissionService = inject(SubmissionService);
+  private readonly licensingService = inject(LicensingService);
   protected readonly brokers = signal<{ id: number; name: string }[]>([]);
   protected readonly brokersLoading = signal(true);
   protected readonly brokersError = signal(false);
+  protected readonly legalEntityState = signal<LegalEntityState>({ kind: 'loading' });
   protected readonly createState = signal<CreateState>({ kind: 'idle' });
   protected readonly serverFieldErrors = signal<SubmissionFieldErrors>({});
   protected readonly createForm = this.formBuilder.nonNullable.group({
     insuredName: ['', [Validators.required, notWhitespaceOnly]],
     brokerId: [0, [Validators.required, Validators.min(1)]],
     classOfBusiness: ['', [Validators.required, notWhitespaceOnly]],
+    proposedInsurerLegalEntityCode: ['', Validators.required],
     limit: [0, [Validators.required, Validators.min(1)]],
     inceptionDate: ['', Validators.required],
   });
@@ -87,6 +96,11 @@ export class CreateSubmissionPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (brokers) => { this.brokers.set(brokers); this.brokersLoading.set(false); },
       error: () => { this.brokersError.set(true); this.brokersLoading.set(false); }
+    });
+
+    this.licensingService.getLegalEntities().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (entries) => this.legalEntityState.set({ kind: 'success', entries }),
+      error: () => this.legalEntityState.set({ kind: 'error' }),
     });
   }
 
@@ -150,6 +164,7 @@ export class CreateSubmissionPage implements OnInit {
       classOfBusiness: errors['classOfBusiness']?.[0],
       limit: errors['limit']?.[0],
       inceptionDate: errors['inceptionDate']?.[0],
+      proposedInsurerLegalEntityCode: errors['proposedInsurerLegalEntityCode']?.[0],
     };
   }
 }
