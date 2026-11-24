@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
+using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Application.Controls;
@@ -8,6 +10,7 @@ using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
+using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
@@ -23,6 +26,10 @@ builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
 builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
+builder.Services.AddSingleton<IValidateOptions<LicensingOptions>, LicensingOptionsValidator>();
+builder.Services.AddOptions<LicensingOptions>()
+    .BindConfiguration(LicensingOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .ValidateOnStart();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
