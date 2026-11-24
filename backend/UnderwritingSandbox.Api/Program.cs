@@ -30,6 +30,9 @@ builder.Services.AddSingleton<IValidateOptions<LicensingOptions>, LicensingOptio
 builder.Services.AddOptions<LicensingOptions>()
     .BindConfiguration(LicensingOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .ValidateOnStart();
+builder.Services.AddSingleton<ILicensingRuleLookup>(services =>
+    new ConfiguredLicensingRuleLookup(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
+builder.Services.AddScoped<CheckLicensingHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -39,6 +42,9 @@ builder.Services.AddDbContext<UnderwritingDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 var app = builder.Build();
+
+// Initialize the rule matrix at startup so it changes only when the API restarts.
+app.Services.GetRequiredService<ILicensingRuleLookup>();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -56,6 +62,7 @@ app.MapGet("/health", () => Results.Ok(new
 
 app.MapBrokerEndpoints(brokerCheckRegion);
 app.MapCustomerReviewEndpoints();
+app.MapLicensingEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 
 app.Run();

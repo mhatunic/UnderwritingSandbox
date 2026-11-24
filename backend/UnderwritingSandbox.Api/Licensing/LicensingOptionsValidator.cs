@@ -34,7 +34,7 @@ internal sealed class LicensingOptionsValidator : IValidateOptions<LicensingOpti
                 failures.Add($"{path}:Decision must be Allowed, NotAllowed, or NotApplicable.");
 
             if (!string.IsNullOrEmpty(location) && !string.IsNullOrEmpty(legalEntity) &&
-                !combinations.Add((location.ToUpperInvariant(), legalEntity.ToUpperInvariant())))
+                !combinations.Add(LicensingOptions.NormalizeKey(location, legalEntity)))
             {
                 failures.Add($"{path} duplicates the combination '{location}' / '{legalEntity}'.");
             }
