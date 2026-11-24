@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { CreateSubmissionRequest } from './create-submission-request';
 import { Submission } from './submission';
-import { SubmissionControls } from './submission-controls';
+import { ControlStage, SubmissionControls } from './submission-controls';
 
 @Injectable({ providedIn: 'root' })
 export class SubmissionService {
@@ -18,8 +18,10 @@ export class SubmissionService {
     return this.http.get<Submission>(`/api/submissions/${id}`);
   }
 
-  getControls(id: number): Observable<SubmissionControls> {
-    return this.http.get<SubmissionControls>(`/api/submissions/${id}/controls`);
+  getControls(id: number, stage: ControlStage = 'Quote'): Observable<SubmissionControls> {
+    return this.http.get<SubmissionControls>(`/api/submissions/${id}/controls`, {
+      params: { stage },
+    });
   }
 
   create(request: CreateSubmissionRequest): Observable<Submission> {

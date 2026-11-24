@@ -91,5 +91,21 @@
       <div class="detail-controls-heading"><h3>Kontrole</h3></div>
       <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
     }
+
+    <div class="detail-nbi-check">
+      <h4>NBI provjera klijenta</h4>
+      @if (detail.nbiCustomerCheck; as check) {
+        <span class="control-badge"
+          [class.control-passed]="check.status === 'Passed'"
+          [class.control-amber]="check.status === 'Amber'"
+          [class.control-failed]="check.status === 'Failed'"
+          [class.control-not-applicable]="check.status === 'NotApplicable'">
+          {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
+        </span>
+        <p>{{ check.message }}</p>
+      } @else {
+        <p class="error-message">Nije moguće učitati NBI provjeru klijenta.</p>
+      }
+    </div>
   }
 </section>

@@ -20,4 +20,8 @@ export class CustomerReviewService {
   getQueue(): Observable<CustomerReviewQueue> {
     return this.http.get<CustomerReviewQueue>('/api/customers/review');
   }
+
+  verifyCustomer(insuredId: number): Observable<void> {
+    return this.http.post<void>(`/api/customers/${insuredId}/verify`, null);
+  }
 }

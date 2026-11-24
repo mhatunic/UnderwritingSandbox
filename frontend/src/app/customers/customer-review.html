@@ -8,6 +8,11 @@
     <p class="error-message">Nije moguće učitati zapise za pregled.</p>
   } @else {
     <h3>Klijenti koji čekaju provjeru</h3>
+    @if (verificationMessage(); as message) {
+      <p [class.success-message]="message.kind === 'success'" [class.error-message]="message.kind === 'error'">
+        {{ message.text }}
+      </p>
+    }
     @if (review.queue.pending.length === 0) {
       <p>Nema klijenata sa statusom Pending.</p>
     } @else {
@@ -18,6 +23,7 @@
               <th scope="col">Insured ID</th>
               <th scope="col">Ime</th>
               <th scope="col">Status provjere</th>
+              <th scope="col">Akcija</th>
             </tr>
           </thead>
           <tbody>
@@ -26,6 +32,13 @@
                 <td>{{ customer.id }}</td>
                 <td>{{ customer.name }}</td>
                 <td><span class="control-badge control-amber">Pending</span></td>
+                <td>
+                  <button type="button" [disabled]="verifyingId() !== null"
+                    [attr.aria-label]="'Potvrdi klijenta ' + customer.name + ', ID ' + customer.id"
+                    (click)="verifyCustomer(customer)">
+                    {{ verifyingId() === customer.id ? 'Potvrđujem…' : 'Potvrdi klijenta' }}
+                  </button>
+                </td>
               </tr>
             }
           </tbody>

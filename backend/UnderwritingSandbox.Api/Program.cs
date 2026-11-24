@@ -22,6 +22,7 @@ builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
+builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
