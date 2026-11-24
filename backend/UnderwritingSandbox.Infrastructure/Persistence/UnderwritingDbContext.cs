@@ -44,6 +44,19 @@ public sealed class UnderwritingDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(s => s.Insured).WithMany().HasForeignKey(s => s.InsuredId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(s => s.RiskLocations).WithOne().HasForeignKey(location => location.SubmissionId)                .OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(s => s.RiskLocations).HasField("_riskLocations")
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+
+        modelBuilder.Entity<RiskLocation>(entity =>
+        {
+            entity.ToTable("RiskLocations");
+            entity.HasKey(location => location.Id);
+            entity.Property(location => location.Id).ValueGeneratedOnAdd();
+            entity.Property(location => location.Name).IsRequired();
+            entity.Property(location => location.CountryCode).HasMaxLength(2).IsRequired();
         });
 
         modelBuilder.Entity<Broker>(entity =>

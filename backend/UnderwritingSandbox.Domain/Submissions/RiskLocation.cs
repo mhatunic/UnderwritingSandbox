@@ -1,0 +1,24 @@
+namespace UnderwritingSandbox.Domain.Submissions;
+
+public sealed class RiskLocation
+{
+    public int Id { get; private set; }
+    public int SubmissionId { get; private set; }
+    public string Name { get; private set; } = "";
+    public string CountryCode { get; private set; } = "";
+
+    private RiskLocation() { }
+
+    internal RiskLocation(string name, string countryCode)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(countryCode);
+
+        var normalizedCountryCode = countryCode.Trim();
+        if (normalizedCountryCode.Length != 2 || !normalizedCountryCode.All(char.IsAsciiLetter))
+            throw new ArgumentException("Country code must contain two ASCII letters.", nameof(countryCode));
+
+        Name = name.Trim();
+        CountryCode = normalizedCountryCode.ToUpperInvariant();
+    }
+}
