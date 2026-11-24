@@ -60,6 +60,7 @@ public sealed class UnderwritingDbContext : DbContext
             entity.HasKey(insured => insured.Id);
             entity.Property(insured => insured.Id).ValueGeneratedOnAdd();
             entity.Property(insured => insured.Name).IsRequired();
+            entity.Property(insured => insured.VerificationStatus).HasConversion<string>();
         });
     }
 }

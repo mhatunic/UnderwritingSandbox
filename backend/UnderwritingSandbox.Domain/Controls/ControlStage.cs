@@ -3,5 +3,6 @@ namespace UnderwritingSandbox.Domain.Controls;
 public enum ControlStage
 {
     Quote,
-    Bind
+    Bind,
+    Nbi
 }

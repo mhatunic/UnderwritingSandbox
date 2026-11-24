@@ -5,14 +5,19 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
 
 import { Submission } from './submission';
-import { SubmissionControls } from './submission-controls';
+import { SubmissionControlCheck, SubmissionControls } from './submission-controls';
 import { SubmissionService } from './submission.service';
 
 type DetailState =
   | { kind: 'loading' }
   | { kind: 'not-found' }
   | { kind: 'error' }
-  | { kind: 'success'; submission: Submission; controls: SubmissionControls | null };
+  | {
+      kind: 'success';
+      submission: Submission;
+      controls: SubmissionControls | null;
+      nbiCustomerCheck: SubmissionControlCheck | null;
+    };
 
 @Component({
   selector: 'app-submission-detail',
@@ -38,8 +43,12 @@ export class SubmissionDetailPage implements OnInit {
         return forkJoin({
           submission: this.service.getById(id),
           controls: this.service.getControls(id).pipe(catchError(() => of(null))),
+          nbiCustomerCheck: this.service.getControls(id, 'NBI').pipe(
+            map((report) => report.checks.find((check) => check.code === 'CUSTOMER_VALIDATION') ?? null),
+            catchError(() => of(null)),
+          ),
         }).pipe(
-          map(({ submission, controls }): DetailState => ({ kind: 'success', submission, controls })),
+          map((detail): DetailState => ({ kind: 'success', ...detail })),
           startWith<DetailState>({ kind: 'loading' }),
           catchError((error: HttpErrorResponse) =>
             of<DetailState>({ kind: error.status === 404 ? 'not-found' : 'error' }),

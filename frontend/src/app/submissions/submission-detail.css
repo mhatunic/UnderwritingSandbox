@@ -95,6 +95,28 @@
   white-space: normal;
 }
 
+.detail-nbi-check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.detail-nbi-check h4,
+.detail-nbi-check p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.detail-nbi-check h4 {
+  color: #243b53;
+}
+
 .control-not-applicable {
   color: #334e68;
   background: #e8eef5;

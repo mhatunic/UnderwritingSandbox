@@ -67,6 +67,9 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("VerificationStatus")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.ToTable("Insureds", (string)null);

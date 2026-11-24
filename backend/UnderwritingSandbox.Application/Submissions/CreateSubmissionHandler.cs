@@ -1,8 +1,14 @@
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Application.Brokers;
-using UnderwritingSandbox.Domain.Insureds;
 
 namespace UnderwritingSandbox.Application.Submissions;
+
+public abstract record CreateSubmissionResult
+{
+    public sealed record Created(Submission Submission) : CreateSubmissionResult;
+    public sealed record InvalidBroker : CreateSubmissionResult;
+    public sealed record AmbiguousInsuredName : CreateSubmissionResult;
+}
 
 public sealed class CreateSubmissionHandler
 {
@@ -15,23 +21,27 @@ public sealed class CreateSubmissionHandler
         _brokers = brokers;
     }
 
-    public async Task<Submission?> HandleAsync(
+    public async Task<CreateSubmissionResult> HandleAsync(
         string insuredName,
         int brokerId,
         string classOfBusiness,
         decimal limit,
-        DateOnly inceptionDate)
+        DateOnly inceptionDate,
+        CancellationToken cancellationToken)
     {
         var broker = await _brokers.FindAsync(brokerId);
-        if (broker is null) return null;
+        if (broker is null) return new CreateSubmissionResult.InvalidBroker();
 
-        var submission = new Submission(
+        var submission = await _repository.AddWithInsuredMatchAsync(
             broker,
-            new Insured(insuredName),
+            insuredName,
             classOfBusiness.Trim(),
             limit,
-            inceptionDate);
+            inceptionDate,
+            cancellationToken);
 
-        return await _repository.AddAsync(submission);
+        return submission is null
+            ? new CreateSubmissionResult.AmbiguousInsuredName()
+            : new CreateSubmissionResult.Created(submission);
     }
 }

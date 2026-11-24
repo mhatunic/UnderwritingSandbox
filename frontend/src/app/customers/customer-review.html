@@ -1,0 +1,78 @@
+<section aria-live="polite">
+  <h2>Customer review</h2>
+  @let review = state();
+
+  @if (review.kind === 'loading') {
+    <p>Učitavam zapise za pregled…</p>
+  } @else if (review.kind === 'error') {
+    <p class="error-message">Nije moguće učitati zapise za pregled.</p>
+  } @else {
+    <h3>Klijenti koji čekaju provjeru</h3>
+    @if (verificationMessage(); as message) {
+      <p [class.success-message]="message.kind === 'success'" [class.error-message]="message.kind === 'error'">
+        {{ message.text }}
+      </p>
+    }
+    @if (review.queue.pending.length === 0) {
+      <p>Nema klijenata sa statusom Pending.</p>
+    } @else {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Insured ID</th>
+              <th scope="col">Ime</th>
+              <th scope="col">Status provjere</th>
+              <th scope="col">Akcija</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (customer of review.queue.pending; track customer.id) {
+              <tr>
+                <td>{{ customer.id }}</td>
+                <td>{{ customer.name }}</td>
+                <td><span class="control-badge control-amber">Pending</span></td>
+                <td>
+                  <button type="button" [disabled]="verifyingId() !== null"
+                    [attr.aria-label]="'Potvrdi klijenta ' + customer.name + ', ID ' + customer.id"
+                    (click)="verifyCustomer(customer)">
+                    {{ verifyingId() === customer.id ? 'Potvrđujem…' : 'Potvrdi klijenta' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <h3>Zapisi s istim imenom</h3>
+    @if (review.queue.nameConflicts.length === 0) {
+      <p>Nema zapisa koji se podudaraju po normalizovanom imenu.</p>
+    } @else {
+      @for (conflict of review.queue.nameConflicts; track conflict.normalizedName) {
+        <h4>{{ conflict.customers[0].name }}</h4>
+        <div class="table-container">
+          <table [attr.aria-label]="'Zapisi za ' + conflict.customers[0].name">
+            <thead>
+              <tr>
+                <th scope="col">Insured ID</th>
+                <th scope="col">Ime</th>
+                <th scope="col">Status provjere</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (customer of conflict.customers; track customer.id) {
+                <tr>
+                  <td>{{ customer.id }}</td>
+                  <td>{{ customer.name }}</td>
+                  <td>{{ customer.verificationStatus ?? 'Nije dodijeljen' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

@@ -1,10 +1,18 @@
+using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Submissions;
 
 namespace UnderwritingSandbox.Application.Submissions;
 
 public interface ISubmissionRepository
 {
-    Task<Submission> AddAsync(Submission submission);
+    // Returns null when multiple insured records match the submitted name.
+    Task<Submission?> AddWithInsuredMatchAsync(
+        Broker broker,
+        string insuredName,
+        string classOfBusiness,
+        decimal limit,
+        DateOnly inceptionDate,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();
 

@@ -8,7 +8,7 @@ public static class BrokerApprovalControl
         if (!brokerExists)
             return new(ControlStatus.Failed, "Broker nije pronađen u evidenciji.");
 
-        if (stage is not (ControlStage.Quote or ControlStage.Bind))
+        if (stage is not (ControlStage.Quote or ControlStage.Bind or ControlStage.Nbi))
             return new(ControlStatus.Failed, "Nepoznata faza provjere.");
 
         if (string.IsNullOrWhiteSpace(region))
@@ -20,7 +20,7 @@ public static class BrokerApprovalControl
         if (isApproved.Value)
             return new(ControlStatus.Passed, "Broker je odobren za odabrani region.");
 
-        if (stage == ControlStage.Quote &&
+        if ((stage is ControlStage.Quote or ControlStage.Nbi) &&
             string.Equals(region.Trim(), "EUROPE", StringComparison.OrdinalIgnoreCase))
             return new(ControlStatus.Amber,
                 "Broker nije odobren za Europe. Potrebna je provjera prije nastavka prema bindu.");
