@@ -6,18 +6,15 @@ import { BrokerCheckResponse } from '../brokers/broker-check-response';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import {
-  AbstractControl,
   FormBuilder,
-  FormControl,
   FormGroup,
   ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
   Validators,
 } from '@angular/forms';
 
 import { SubmissionService } from './submission.service';
 import { InsurerLegalEntity, LicensingService } from '../licensing/licensing.service';
+import { notWhitespaceOnly, riskLocationFields } from './risk-location-form';
 
 type BrokerCheckState =
   | { kind: 'idle' }
@@ -36,20 +33,11 @@ type RiskLocationField = `riskLocations[${number}].${'name' | 'countryCode'}`;
 type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate'
   | 'proposedInsurerLegalEntityCode' | RiskLocationField;
 type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
-type RiskLocationForm = FormGroup<{ name: FormControl<string>; countryCode: FormControl<string> }>;
+type RiskLocationForm = FormGroup<ReturnType<typeof riskLocationFields>>;
 type LegalEntityState =
   | { kind: 'loading' }
   | { kind: 'success'; entries: InsurerLegalEntity[] }
   | { kind: 'error' };
-
-const notWhitespaceOnly: ValidatorFn = (
-  control: AbstractControl,
-): ValidationErrors | null => {
-  const value = control.value;
-  return typeof value === 'string' && value.length > 0 && value.trim().length === 0
-    ? { whitespaceOnly: true }
-    : null;
-};
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink],
@@ -146,10 +134,9 @@ export class CreateSubmissionPage implements OnInit {
   }
 
   protected addRiskLocation(): void {
-    this.createForm.controls.riskLocations.push(this.formBuilder.nonNullable.group({
-      name: ['', [Validators.required, notWhitespaceOnly]],
-      countryCode: ['', [Validators.required, Validators.pattern(/^\s*[a-zA-Z]{2}\s*$/)]],
-    }));
+    this.createForm.controls.riskLocations.push(this.formBuilder.nonNullable.group(
+      riskLocationFields(this.formBuilder.nonNullable),
+    ));
   }
 
   protected riskLocationField(index: number, field: 'name' | 'countryCode'): RiskLocationField {

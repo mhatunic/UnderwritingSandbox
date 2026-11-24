@@ -1,0 +1,52 @@
+@let saving = saveState();
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <fieldset class="location-editor" [disabled]="saving.kind === 'saving'">
+    <legend>Uredi lokacije rizika</legend>
+    <div formArrayName="riskLocations">
+      @for (location of form.controls.riskLocations.controls; track location; let index = $index) {
+        <div class="location-editor-row form-grid" [formGroupName]="index">
+          <label>
+            Naziv lokacije {{ index + 1 }}
+            <input formControlName="name" required [attr.aria-describedby]="'edit-risk-name-' + index" />
+            <small [id]="'edit-risk-name-' + index">
+              @if (location.controls.name.touched && location.controls.name.invalid) { Unesi naziv lokacije. }
+            </small>
+          </label>
+          <label>
+            Kod države
+            <input formControlName="countryCode" required placeholder="BA"
+              [attr.aria-describedby]="'edit-risk-country-' + index" />
+            <small [id]="'edit-risk-country-' + index">
+              @if (location.controls.countryCode.touched && location.controls.countryCode.invalid) {
+                Unesi dvoslovni kod države, npr. BA.
+              }
+            </small>
+          </label>
+          <button class="location-editor-secondary" type="button"
+            [attr.aria-label]="'Ukloni lokaciju ' + (index + 1)" (click)="removeLocation(index)">Ukloni</button>
+        </div>
+      } @empty {
+        <p>Nema unesenih lokacija rizika.</p>
+      }
+    </div>
+
+    <button class="location-editor-secondary" type="button" (click)="addLocation()">Dodaj lokaciju</button>
+    <div class="form-actions">
+      <button type="submit" [disabled]="saving.kind === 'conflict' || saving.kind === 'saving'">
+        {{ saving.kind === 'saving' ? 'Čuvam…' : 'Sačuvaj lokacije' }}
+      </button>
+      <button class="location-editor-secondary" type="button" (click)="cancelled.emit()">Odustani</button>
+    </div>
+  </fieldset>
+
+  @if (saving.kind === 'conflict') {
+    <p role="alert" class="error-message">
+      Neko je u međuvremenu izmijenio submission. Učitavanje najnovije verzije odbacuje tvoje nesačuvane izmjene.
+    </p>
+    <button class="location-editor-secondary" type="button" (click)="reloadRequested.emit()">
+      Učitaj najnoviju verziju
+    </button>
+  } @else if (saving.kind === 'error') {
+    <p role="alert" class="error-message">{{ saving.message }}</p>
+  }
+</form>

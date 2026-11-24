@@ -75,6 +75,21 @@
   border-top: 1px solid #e8eef5;
 }
 
+.detail-locations-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.detail-locations-heading h3 {
+  margin: 0;
+  color: #243b53;
+  font-size: 1.05rem;
+}
+
 .detail-controls-heading h3 {
   margin: 0;
   color: #243b53;

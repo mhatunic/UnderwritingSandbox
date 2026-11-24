@@ -1,0 +1,12 @@
+services:
+  api:
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
+
+  frontend:
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend

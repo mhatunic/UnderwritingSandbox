@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { CreateSubmissionRequest } from './create-submission-request';
-import { Submission } from './submission';
+import { Submission, UpdateRiskLocationsRequest } from './submission';
 import { ControlStage, SubmissionControls } from './submission-controls';
 
 @Injectable({ providedIn: 'root' })
@@ -26,5 +26,9 @@ export class SubmissionService {
 
   create(request: CreateSubmissionRequest): Observable<Submission> {
     return this.http.post<Submission>('/submissions', request);
+  }
+
+  updateRiskLocations(id: number, request: UpdateRiskLocationsRequest): Observable<void> {
+    return this.http.put<void>(`/api/submissions/${id}/risk-locations`, request);
   }
 }

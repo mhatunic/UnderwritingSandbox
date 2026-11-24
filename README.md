@@ -74,6 +74,14 @@ docker compose start
 
 Izmjene source koda nisu automatski dostupne u izgrađenim imageovima. Nakon izmjene pokreni `docker compose up --build` da se izgradi nova verzija i ponovo pokrenu servisi.
 
+Za automatski rebuild pri snimanju fajlova pokreni Compose Watch iz root foldera:
+
+```bash
+docker compose -f compose.yaml -f compose.watch.yaml up --build --watch
+```
+
+Dok komanda radi, izmjene u `backend` rebuildaju API, a izmjene u `frontend` rebuildaju Angular i Nginx container. Nakon frontend rebuilda osvježi browser. EF Core migracije primjenjuju se posebno pomoću `dotnet ef database update`.
+
 ## Kako su servisi povezani
 
 `compose.yaml` definiše tri servisa:

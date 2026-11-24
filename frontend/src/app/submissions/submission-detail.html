@@ -44,8 +44,17 @@
       </div>
     </dl>
 
-    <h3>Risk locations</h3>
-    @if (detail.submission.riskLocations.length === 0) {
+    <div class="detail-locations-heading">
+      <h3>Risk locations</h3>
+      @if (!editingLocations()) {
+        <button type="button" (click)="editingLocations.set(true)">Uredi lokacije</button>
+      }
+    </div>
+    @if (editingLocations()) {
+      <app-risk-location-editor [submission]="detail.submission"
+        (saved)="reloadDetail()" (reloadRequested)="reloadDetail()"
+        (cancelled)="editingLocations.set(false)" />
+    } @else if (detail.submission.riskLocations.length === 0) {
       <p>Nema sačuvanih lokacija rizika.</p>
     } @else {
       <div class="table-container">
