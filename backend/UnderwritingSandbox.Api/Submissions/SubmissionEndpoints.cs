@@ -92,6 +92,7 @@ internal static class SubmissionEndpoints
                 request.ClassOfBusiness!,
                 request.Limit!.Value,
                 request.InceptionDate!.Value,
+                request.ProposedInsurerLegalEntityCode,
                 cancellationToken
             );
 
@@ -103,6 +104,11 @@ internal static class SubmissionEndpoints
                 {
                     ["brokerId"] = ["Odabrani broker ne postoji."]
                 }),
+                CreateSubmissionResult.InvalidInsurerLegalEntity => Results.ValidationProblem(
+                    new Dictionary<string, string[]>
+                    {
+                        ["proposedInsurerLegalEntityCode"] = ["Odabrani osiguravač nije u katalogu."]
+                    }),
                 CreateSubmissionResult.AmbiguousInsuredName => Results.ValidationProblem(
                     new Dictionary<string, string[]>
                     {

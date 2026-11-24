@@ -7,6 +7,7 @@ using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
+using UnderwritingSandbox.Application.Licensing;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
@@ -32,6 +33,8 @@ builder.Services.AddOptions<LicensingOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<ILicensingRuleLookup>(services =>
     new ConfiguredLicensingRuleLookup(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
+builder.Services.AddSingleton<IInsurerLegalEntityCatalog>(services =>
+    new ConfiguredInsurerLegalEntityCatalog(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
 builder.Services.AddScoped<CheckLicensingHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");

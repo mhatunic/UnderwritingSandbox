@@ -5,5 +5,6 @@ public sealed record CreateSubmissionRequest(
     int? BrokerId,
     string? ClassOfBusiness,
     decimal? Limit,
-    DateOnly? InceptionDate
+    DateOnly? InceptionDate,
+    string? ProposedInsurerLegalEntityCode
 );

@@ -1,6 +1,5 @@
-using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Controls;
-using UnderwritingSandbox.Infrastructure.Licensing;
+using UnderwritingSandbox.Application.Licensing;
 
 namespace UnderwritingSandbox.Api.Licensing;
 
@@ -8,12 +7,8 @@ internal static class LicensingEndpoints
 {
     public static void MapLicensingEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/licensing/legal-entities", (IOptions<LicensingOptions> options) =>
-            Results.Ok(options.Value.LegalEntities.Select(entry => new
-            {
-                code = LicensingOptions.NormalizeIdentifier(entry!.Code!),
-                name = entry.Name!.Trim()
-            })));
+        app.MapGet("/api/licensing/legal-entities", (IInsurerLegalEntityCatalog catalog) =>
+            Results.Ok(catalog.GetAll()));
 
         app.MapGet("/api/licensing/check", IResult (
             string? underwriterLocation, string? legalEntity, CheckLicensingHandler handler) =>

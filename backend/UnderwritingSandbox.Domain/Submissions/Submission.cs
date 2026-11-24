@@ -28,7 +28,7 @@ public sealed class Submission
     private Submission() { }
 
     public Submission(Broker broker, Insured insured, string classOfBusiness,
-        decimal limit, DateOnly inceptionDate)
+        decimal limit, DateOnly inceptionDate, string? proposedInsurerLegalEntityCode = null)
     {
         ArgumentNullException.ThrowIfNull(broker);
         ArgumentNullException.ThrowIfNull(insured);
@@ -37,6 +37,7 @@ public sealed class Submission
         Insured = insured;
         InsuredId = insured.Id;
         ClassOfBusiness = classOfBusiness;
+        ProposedInsurerLegalEntityCode = proposedInsurerLegalEntityCode;
         Limit = limit;
         InceptionDate = inceptionDate;
     }

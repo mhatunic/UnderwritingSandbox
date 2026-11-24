@@ -12,6 +12,9 @@
   "/api/customers/": {
     "target": "http://127.0.0.1:5181"
   },
+  "/api/licensing/legal-entities": {
+    "target": "http://127.0.0.1:5181"
+  },
   "/brokers": {
     "target": "http://127.0.0.1:5181"
   },
