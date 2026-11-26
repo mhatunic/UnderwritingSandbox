@@ -3,6 +3,14 @@ using UnderwritingSandbox.Domain.Submissions;
 
 namespace UnderwritingSandbox.Application.Submissions;
 
+public enum RiskLocationSaveResult
+{
+    Saved,
+    NotFound,
+    Conflict,
+    InvalidLocationIds
+}
+
 public interface ISubmissionRepository
 {
     // Returns null when multiple insured records match the submitted name.
@@ -13,9 +21,13 @@ public interface ISubmissionRepository
         decimal limit,
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
+        IReadOnlyList<RiskLocationInput> riskLocations,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();
 
     Task<Submission?> FindAsync(int id);
+
+    Task<RiskLocationSaveResult> SaveRiskLocationsAsync(
+        int id, int expectedVersion, IReadOnlyList<RiskLocationEdit> edits, CancellationToken cancellationToken);
 }

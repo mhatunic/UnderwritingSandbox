@@ -24,6 +24,7 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         decimal limit,
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
+        IReadOnlyList<RiskLocationInput> riskLocations,
         CancellationToken cancellationToken)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(
@@ -54,6 +55,9 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         var insured = matches.Count == 1 ? matches[0] : new Insured(insuredName);
         var submission = new Submission(
             broker, insured, classOfBusiness, limit, inceptionDate, proposedInsurerLegalEntityCode);
+        foreach (var location in riskLocations)
+            submission.AddRiskLocation(location.Name, location.CountryCode);
+
         _context.Submissions.Add(submission);
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -70,9 +74,36 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
     public Task<Submission?> FindAsync(int id) =>
         ReadSubmissions().SingleOrDefaultAsync(s => s.Id == id);
 
+    public async Task<RiskLocationSaveResult> SaveRiskLocationsAsync(
+        int id, int expectedVersion, IReadOnlyList<RiskLocationEdit> edits, CancellationToken cancellationToken)
+    {
+        var submission = await _context.Submissions
+            .AsTracking()
+            .Include(s => s.RiskLocations)
+            .SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+        if (submission is null)
+            return RiskLocationSaveResult.NotFound;
+        if (submission.Version != expectedVersion)
+            return RiskLocationSaveResult.Conflict;
+        if (!submission.TryReplaceRiskLocations(edits))
+            return RiskLocationSaveResult.InvalidLocationIds;
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return RiskLocationSaveResult.Saved;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return RiskLocationSaveResult.Conflict;
+        }
+    }
+
     private IQueryable<Submission> ReadSubmissions() => _context.Submissions
         .AsNoTracking()
         .Include(s => s.Broker)
         .Include(s => s.Insured)
+        .Include(s => s.RiskLocations)
         .AsSingleQuery();
 }

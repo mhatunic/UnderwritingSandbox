@@ -3,7 +3,7 @@ using UnderwritingSandbox.Domain.Controls;
 
 namespace UnderwritingSandbox.Application.Controls;
 
-public sealed record ControlOutcome(string Code, ControlResult Result);
+public sealed record ControlOutcome(string Code, ControlResult Result, int? RiskLocationId);
 
 public sealed record ControlsReport(ControlStatus OverallStatus, IReadOnlyList<ControlOutcome> Checks);
 
@@ -20,21 +20,18 @@ public sealed class ControlsEngine(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var code = control.Code;
-            ControlResult result;
-
             try
             {
-                result = await control.EvaluateAsync(context);
+                var results = await control.EvaluateAsync(context);
+                checks.AddRange(results.Select(result => new ControlOutcome(code, result.Result, result.RiskLocationId)));
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(exception, "Control {ControlCode} failed for submission {SubmissionId}.",
                     code, context.Submission.Id);
-                result = new ControlResult(ControlStatus.Failed,
-                    "Kontrolu trenutno nije moguće završiti. Pokušajte ponovo.");
+                checks.Add(new ControlOutcome(code, new ControlResult(ControlStatus.Failed,
+                    "Kontrolu trenutno nije moguće završiti. Pokušajte ponovo."), null));
             }
-
-            checks.Add(new ControlOutcome(code, result));
         }
 
         cancellationToken.ThrowIfCancellationRequested();

@@ -75,6 +75,33 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.RiskLocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("RiskLocations", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
                 {
                     b.Property<int>("Id")
@@ -107,6 +134,12 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
 
                     b.HasIndex("BrokerId");
@@ -127,6 +160,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.RiskLocation", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
+                        .WithMany("RiskLocations")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Brokers.Broker", "Broker")
@@ -144,6 +186,11 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
 
                     b.Navigation("Insured");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
+                {
+                    b.Navigation("RiskLocations");
                 });
 #pragma warning restore 612, 618
         }

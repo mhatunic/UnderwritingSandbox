@@ -1,6 +1,7 @@
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
+using UnderwritingSandbox.Domain.Submissions;
 
 namespace UnderwritingSandbox.Api.Submissions;
 
@@ -55,6 +56,7 @@ internal static class SubmissionEndpoints
                 checks = report.Checks.Select(check => new
                 {
                     code = check.Code,
+                    riskLocationId = check.RiskLocationId,
                     status = check.Result.Status.ToString(),
                     message = check.Result.Message
                 })
@@ -83,6 +85,13 @@ internal static class SubmissionEndpoints
             if (request.InceptionDate is null)
                 errors["inceptionDate"] = ["Inception date je obavezan."];
 
+            var locations = request.RiskLocations ?? [];
+            for (var index = 0; index < locations.Length; index++)
+            {
+                var location = locations[index];
+                ValidateRiskLocation(location?.Name, location?.CountryCode, index, errors);
+            }
+
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
@@ -93,6 +102,7 @@ internal static class SubmissionEndpoints
                 request.Limit!.Value,
                 request.InceptionDate!.Value,
                 request.ProposedInsurerLegalEntityCode,
+                locations.Select(location => new RiskLocationInput(location!.Name!, location!.CountryCode!)).ToArray(),
                 cancellationToken
             );
 
@@ -117,5 +127,54 @@ internal static class SubmissionEndpoints
                 _ => throw new InvalidOperationException("Unknown submission creation result.")
             };
         });
+
+        app.MapPut("/submissions/{id:int}/risk-locations", async Task<IResult> (
+            int id, UpdateRiskLocationsRequest request, ISubmissionRepository store,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (request.Version is null or <= 0)
+                errors["version"] = ["Pošalji verziju submissiona koju si učitao."];
+
+            var locations = request.RiskLocations;
+            if (locations is null)
+                errors["riskLocations"] = ["Pošalji listu lokacija, čak i kada je prazna."];
+            else
+            {
+                for (var index = 0; index < locations.Length; index++)
+                    ValidateRiskLocation(locations[index]?.Name, locations[index]?.CountryCode, index, errors);
+            }
+
+            if (errors.Count > 0)
+                return Results.ValidationProblem(errors);
+
+            var edits = locations!.Select(location =>
+                new RiskLocationEdit(location!.Id, location!.Name!, location!.CountryCode!)).ToArray();
+            var result = await store.SaveRiskLocationsAsync(id, request.Version!.Value, edits, cancellationToken);
+
+            return result switch
+            {
+                RiskLocationSaveResult.Saved => Results.NoContent(),
+                RiskLocationSaveResult.NotFound => Results.NotFound(),
+                RiskLocationSaveResult.Conflict => Results.Problem(
+                    detail: "Submission je izmijenjen. Učitaj najnoviju verziju prije ponovnog snimanja.",
+                    statusCode: StatusCodes.Status409Conflict),
+                RiskLocationSaveResult.InvalidLocationIds => Results.ValidationProblem(
+                    new Dictionary<string, string[]>
+                    {
+                        ["riskLocations"] = ["Svaka postojeća lokacija mora pripadati ovom submissionu i navesti se jednom."]
+                    }),
+                _ => throw new InvalidOperationException("Unknown risk location save result.")
+            };
+        });
+    }
+
+    private static void ValidateRiskLocation(string? name, string? countryCode, int index,
+        Dictionary<string, string[]> errors)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            errors[$"riskLocations[{index}].name"] = ["Unesi naziv lokacije."];
+        if (!RiskLocation.HasValidCountryCode(countryCode))
+            errors[$"riskLocations[{index}].countryCode"] = ["Unesi dvoslovni kod države, npr. BA."];
     }
 }

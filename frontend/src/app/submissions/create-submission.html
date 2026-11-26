@@ -106,6 +106,51 @@
         </div>
       </div>
 
+      <fieldset class="risk-locations" formArrayName="riskLocations">
+        <legend>Risk locations</legend>
+        @if (fields.riskLocations.length === 0) {
+          <p>Još nema unesenih lokacija rizika.</p>
+        }
+
+        @for (location of fields.riskLocations.controls; track location; let index = $index) {
+          <div class="risk-location" [formGroupName]="index">
+            @let nameField = riskLocationField(index, 'name');
+            @let countryField = riskLocationField(index, 'countryCode');
+            <div class="risk-location-heading">
+              <h3>Lokacija {{ index + 1 }}</h3>
+              <button type="button" class="location-action" (click)="removeRiskLocation(index)"
+                [attr.aria-label]="'Ukloni lokaciju ' + (index + 1)">Ukloni</button>
+            </div>
+            <div class="form-grid">
+              <div class="submission-field">
+                <label [attr.for]="'risk-name-' + index">Naziv lokacije</label>
+                <input [id]="'risk-name-' + index" formControlName="name" aria-required="true"
+                  [attr.aria-describedby]="'risk-name-message-' + index"
+                  [attr.aria-invalid]="!!errors[nameField] || (location.controls.name.touched && location.controls.name.invalid)"
+                  (input)="clearServerFieldError(nameField)" />
+                <small class="field-message" [id]="'risk-name-message-' + index" aria-live="polite">
+                  @if (errors[nameField]; as message) { {{ message }} }
+                  @else if (location.controls.name.touched && location.controls.name.invalid) { Unesi naziv lokacije. }
+                </small>
+              </div>
+              <div class="submission-field">
+                <label [attr.for]="'risk-country-' + index">Kod države</label>
+                <input [id]="'risk-country-' + index" formControlName="countryCode" aria-required="true"
+                  placeholder="BA" [attr.aria-describedby]="'risk-country-message-' + index"
+                  [attr.aria-invalid]="!!errors[countryField] || (location.controls.countryCode.touched && location.controls.countryCode.invalid)"
+                  (input)="clearServerFieldError(countryField)" />
+                <small class="field-message" [id]="'risk-country-message-' + index" aria-live="polite">
+                  @if (errors[countryField]; as message) { {{ message }} }
+                  @else if (location.controls.countryCode.touched && location.controls.countryCode.invalid) { Unesi dvoslovni kod države, npr. BA. }
+                </small>
+              </div>
+            </div>
+          </div>
+        }
+
+        <button type="button" class="location-action" (click)="addRiskLocation()">Dodaj lokaciju</button>
+      </fieldset>
+
       <div class="broker-check" aria-live="polite" aria-atomic="true">
         <h3>Broker check — Quote · Europe</h3>
         @let check = brokerCheck();

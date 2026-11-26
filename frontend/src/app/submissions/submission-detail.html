@@ -44,6 +44,61 @@
       </div>
     </dl>
 
+    <div class="detail-locations-heading">
+      <h3>Risk locations</h3>
+      @if (!editingLocations()) {
+        <button type="button" (click)="editingLocations.set(true)">Uredi lokacije</button>
+      }
+    </div>
+    @if (editingLocations()) {
+      <app-risk-location-editor [submission]="detail.submission"
+        (saved)="reloadDetail()" (reloadRequested)="reloadDetail()"
+        (cancelled)="editingLocations.set(false)" />
+    } @else if (detail.submission.riskLocations.length === 0) {
+      <p>Nema sačuvanih lokacija rizika.</p>
+    } @else {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Naziv lokacije</th>
+              <th scope="col">Država</th>
+              <th scope="col">Provjere lokacije</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (location of detail.submission.riskLocations; track location.id) {
+              <tr>
+                <td>{{ location.name }}</td>
+                <td>{{ location.countryCode }}</td>
+                <td class="detail-location-checks">
+                  @if (locationChecks().get(location.id); as checks) {
+                    <ul>
+                      @for (check of checks; track check.code) {
+                        <li>
+                          <strong>{{ check.code }}</strong>
+                          <span class="control-badge"
+                            [class.control-passed]="check.status === 'Passed'"
+                            [class.control-amber]="check.status === 'Amber'"
+                            [class.control-failed]="check.status === 'Failed'"
+                            [class.control-not-applicable]="check.status === 'NotApplicable'">
+                            {{ ragLabels[check.status] }}
+                          </span>
+                          <p>{{ check.message }}</p>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p>Rezultat provjere nije dostupan.</p>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
     @if (detail.controls; as controls) {
       <div class="detail-controls-heading">
         <h3>Kontrole</h3>
@@ -69,7 +124,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (check of controls.checks; track check.code) {
+            @for (check of submissionChecks(); track check.code) {
               <tr>
                 <td>{{ check.code }}</td>
                 <td>

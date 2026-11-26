@@ -75,6 +75,21 @@
   border-top: 1px solid #e8eef5;
 }
 
+.detail-locations-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.detail-locations-heading h3 {
+  margin: 0;
+  color: #243b53;
+  font-size: 1.05rem;
+}
+
 .detail-controls-heading h3 {
   margin: 0;
   color: #243b53;
@@ -93,6 +108,29 @@
 .detail-controls-table td:last-child {
   min-width: 12rem;
   white-space: normal;
+}
+
+.detail-location-checks {
+  min-width: 15rem;
+  white-space: normal;
+}
+
+.detail-location-checks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-location-checks li + li {
+  margin-top: 10px;
+}
+
+.detail-location-checks .control-badge {
+  margin-inline-start: 8px;
+}
+
+.detail-location-checks p {
+  margin: 4px 0 0;
 }
 
 .detail-nbi-check {
