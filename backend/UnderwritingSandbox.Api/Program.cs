@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Licensing;
+using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Application.Controls;
@@ -15,6 +16,7 @@ using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
+using UnderwritingSandbox.Infrastructure.Sanctions;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 const string brokerCheckRegion = "EUROPE";
@@ -51,6 +53,10 @@ builder.Services.AddOptions<RiskLocationCountryOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<IRiskLocationCountryLookup>(services =>
     new ConfiguredRiskLocationCountryLookup(services.GetRequiredService<IOptions<RiskLocationCountryOptions>>().Value));
+builder.Services.AddSingleton<IValidateOptions<SanctionsOptions>, SanctionsOptionsValidator>();
+builder.Services.AddOptions<SanctionsOptions>()
+    .BindConfiguration(SanctionsOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .ValidateOnStart();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -64,6 +70,9 @@ var app = builder.Build();
 // Initialize the rule matrix at startup so it changes only when the API restarts.
 app.Services.GetRequiredService<ILicensingRuleLookup>();
 app.Services.GetRequiredService<IRiskLocationCountryLookup>();
+
+// Validate the sanctions list before startup work touches the database.
+_ = app.Services.GetRequiredService<IOptions<SanctionsOptions>>().Value;
 
 using (var scope = app.Services.CreateScope())
 {
