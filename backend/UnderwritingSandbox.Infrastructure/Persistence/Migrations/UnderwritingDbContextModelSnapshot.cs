@@ -75,6 +75,28 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.AdditionalParty", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("AdditionalParties", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.RiskLocation", b =>
                 {
                     b.Property<int>("Id")
@@ -160,6 +182,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.AdditionalParty", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
+                        .WithMany("AdditionalParties")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.RiskLocation", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
@@ -190,6 +221,8 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
                 {
+                    b.Navigation("AdditionalParties");
+
                     b.Navigation("RiskLocations");
                 });
 #pragma warning restore 612, 618

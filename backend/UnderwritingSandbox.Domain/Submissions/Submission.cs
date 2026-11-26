@@ -6,6 +6,7 @@ namespace UnderwritingSandbox.Domain.Submissions;
 public sealed class Submission
 {
     private readonly List<RiskLocation> _riskLocations = [];
+    private readonly List<AdditionalParty> _additionalParties = [];
 
     public int Id { get; private set; }
     public int BrokerId { get; private set; }
@@ -19,6 +20,9 @@ public sealed class Submission
     public string Status { get; private set; } = "Submitted";
     public int Version { get; private set; } = 1;
     public IReadOnlyList<RiskLocation> RiskLocations => _riskLocations.AsReadOnly();
+    public IReadOnlyList<AdditionalParty> AdditionalParties => _additionalParties.AsReadOnly();
+
+    public void AddAdditionalParty(string name) => _additionalParties.Add(new AdditionalParty(name));
 
     public void AddRiskLocation(string name, string countryCode)
     {

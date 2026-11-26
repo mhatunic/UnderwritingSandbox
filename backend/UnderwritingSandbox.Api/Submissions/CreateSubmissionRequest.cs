@@ -7,7 +7,9 @@ public sealed record CreateSubmissionRequest(
     decimal? Limit,
     DateOnly? InceptionDate,
     string? ProposedInsurerLegalEntityCode,
-    RiskLocationRequest?[]? RiskLocations
+    RiskLocationRequest?[]? RiskLocations,
+    AdditionalPartyRequest?[]? AdditionalParties
 );
 
 public sealed record RiskLocationRequest(string? Name, string? CountryCode);
+public sealed record AdditionalPartyRequest(string? Name);

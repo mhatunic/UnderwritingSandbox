@@ -8,4 +8,5 @@ export interface CreateSubmissionRequest {
   limit: number;
   inceptionDate: string;
   riskLocations: RiskLocationInput[];
+  additionalParties: { name: string }[];
 }

@@ -151,6 +151,32 @@
         <button type="button" class="location-action" (click)="addRiskLocation()">Dodaj lokaciju</button>
       </fieldset>
 
+      <fieldset class="risk-locations" formArrayName="additionalParties">
+        <legend>Dodatne strane (opcionalno)</legend>
+        @for (party of fields.additionalParties.controls; track party; let index = $index) {
+          @let nameField = additionalPartyField(index);
+          @let nameInvalid = party.controls.name.touched && party.controls.name.invalid;
+          <div class="risk-location" [formGroupName]="index">
+            <div class="risk-location-heading">
+              <label [attr.for]="'party-name-' + index">Naziv dodatne strane {{ index + 1 }}</label>
+              <button type="button" class="location-action" (click)="removeAdditionalParty(index)"
+                [attr.aria-label]="'Ukloni dodatnu stranu ' + (index + 1)">Ukloni</button>
+            </div>
+            <div class="submission-field">
+              <input [id]="'party-name-' + index" formControlName="name" aria-required="true"
+                [attr.aria-describedby]="'party-name-message-' + index"
+                [attr.aria-invalid]="nameInvalid || !!errors[nameField]"
+                (input)="clearServerFieldError(nameField)" />
+              <small class="field-message" [id]="'party-name-message-' + index" aria-live="polite">
+                @if (errors[nameField]; as message) { {{ message }} }
+                @else if (nameInvalid) { Unesi naziv dodatne strane. }
+              </small>
+            </div>
+          </div>
+        }
+        <button type="button" class="location-action" (click)="addAdditionalParty()">Dodaj stranu</button>
+      </fieldset>
+
       <div class="broker-check" aria-live="polite" aria-atomic="true">
         <h3>Broker check — Quote · Europe</h3>
         @let check = brokerCheck();

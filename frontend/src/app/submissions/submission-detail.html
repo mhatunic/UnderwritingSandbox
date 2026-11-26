@@ -99,6 +99,21 @@
       </div>
     }
 
+    @if (detail.submission.additionalParties; as parties) {
+      <div class="detail-locations-heading">
+        <h3>Dodatne strane</h3>
+      </div>
+      @if (parties.length === 0) {
+        <p>Nema sačuvanih dodatnih strana.</p>
+      } @else {
+        <ul>
+          @for (party of parties; track party.id) {
+            <li>{{ party.name }}</li>
+          }
+        </ul>
+      }
+    }
+
     @if (detail.controls; as controls) {
       <div class="detail-controls-heading">
         <h3>Kontrole</h3>

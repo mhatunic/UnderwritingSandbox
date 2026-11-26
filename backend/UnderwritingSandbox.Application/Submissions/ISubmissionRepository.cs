@@ -22,6 +22,7 @@ public interface ISubmissionRepository
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
         IReadOnlyList<RiskLocationInput> riskLocations,
+        IReadOnlyList<string> additionalPartyNames,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Submission>> GetAllAsync();

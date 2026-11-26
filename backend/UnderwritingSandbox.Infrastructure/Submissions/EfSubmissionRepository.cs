@@ -25,6 +25,7 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
         IReadOnlyList<RiskLocationInput> riskLocations,
+        IReadOnlyList<string> additionalPartyNames,
         CancellationToken cancellationToken)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(
@@ -57,6 +58,8 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
             broker, insured, classOfBusiness, limit, inceptionDate, proposedInsurerLegalEntityCode);
         foreach (var location in riskLocations)
             submission.AddRiskLocation(location.Name, location.CountryCode);
+        foreach (var name in additionalPartyNames)
+            submission.AddAdditionalParty(name);
 
         _context.Submissions.Add(submission);
         await _context.SaveChangesAsync(cancellationToken);
@@ -105,5 +108,6 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         .Include(s => s.Broker)
         .Include(s => s.Insured)
         .Include(s => s.RiskLocations)
+        .Include(s => s.AdditionalParties)
         .AsSingleQuery();
 }

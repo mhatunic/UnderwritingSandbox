@@ -23,4 +23,5 @@ export interface Submission {
   status: string;
   version: number;
   riskLocations: RiskLocation[];
+  additionalParties?: { id: number; name: string }[];
 }
