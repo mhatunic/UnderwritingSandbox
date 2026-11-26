@@ -9,6 +9,7 @@ using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
+using UnderwritingSandbox.Application.Sanctions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Infrastructure.Brokers;
@@ -29,6 +30,7 @@ builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
 builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
+builder.Services.AddScoped<ISubmissionControl, SanctionsScreeningRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
@@ -57,6 +59,8 @@ builder.Services.AddSingleton<IValidateOptions<SanctionsOptions>, SanctionsOptio
 builder.Services.AddOptions<SanctionsOptions>()
     .BindConfiguration(SanctionsOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .ValidateOnStart();
+builder.Services.AddSingleton<ISanctionsList>(services =>
+    new ConfiguredSanctionsList(services.GetRequiredService<IOptions<SanctionsOptions>>().Value));
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -72,7 +76,7 @@ app.Services.GetRequiredService<ILicensingRuleLookup>();
 app.Services.GetRequiredService<IRiskLocationCountryLookup>();
 
 // Validate the sanctions list before startup work touches the database.
-_ = app.Services.GetRequiredService<IOptions<SanctionsOptions>>().Value;
+app.Services.GetRequiredService<ISanctionsList>();
 
 using (var scope = app.Services.CreateScope())
 {
