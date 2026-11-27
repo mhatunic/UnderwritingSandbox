@@ -10,7 +10,7 @@ public sealed class SanctionsScreeningRule(SanctionsScreening screening) : ISubm
     public async Task<IReadOnlyList<ControlCheckResult>> EvaluateAsync(ControlContext context)
     {
         if (context.Stage is not (ControlStage.Quote or ControlStage.Bind))
-            return [new(SanctionsScreeningControl.Evaluate(context.Stage, []))];
+            return [new(SanctionsScreeningControl.Evaluate(context.Stage, [], hasAttestation: false))];
 
         var unresolved = (await screening.GetHitsAsync(context.Submission))
             .Where(hit => hit.ReviewedAt is null)
@@ -18,6 +18,8 @@ public sealed class SanctionsScreeningRule(SanctionsScreening screening) : ISubm
                 $"„{hit.PartyName}” → {hit.EntryId} ({hit.EntryName})")
             .ToArray();
 
-        return [new(SanctionsScreeningControl.Evaluate(context.Stage, unresolved))];
+        var hasAttestation = context.Stage == ControlStage.Bind && unresolved.Length == 0 &&
+            await screening.FindAttestationAsync(context.Submission) is not null;
+        return [new(SanctionsScreeningControl.Evaluate(context.Stage, unresolved, hasAttestation))];
     }
 }

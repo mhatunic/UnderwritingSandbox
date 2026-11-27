@@ -124,6 +124,23 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("RiskLocations", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.SanctionsAttestation", b =>
+                {
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Snapshot")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("AttestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SubmissionId", "Snapshot");
+
+                    b.ToTable("SanctionsAttestations", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.SanctionsFalsePositive", b =>
                 {
                     b.Property<int>("SubmissionId")
@@ -222,6 +239,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
                         .WithMany("RiskLocations")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.SanctionsAttestation", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
+                        .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

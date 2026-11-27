@@ -62,6 +62,7 @@ builder.Services.AddOptions<SanctionsOptions>()
 builder.Services.AddSingleton<ISanctionsList>(services =>
     new ConfiguredSanctionsList(services.GetRequiredService<IOptions<SanctionsOptions>>().Value));
 builder.Services.AddScoped<ISanctionsFalsePositiveStore, EfSanctionsFalsePositiveStore>();
+builder.Services.AddScoped<ISanctionsAttestationStore, EfSanctionsAttestationStore>();
 builder.Services.AddScoped<SanctionsScreening>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");

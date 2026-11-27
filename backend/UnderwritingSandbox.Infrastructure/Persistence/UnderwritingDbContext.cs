@@ -63,6 +63,16 @@ public sealed class UnderwritingDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<SanctionsAttestation>(entity =>
+        {
+            entity.ToTable("SanctionsAttestations");
+            entity.HasKey(attestation => new { attestation.SubmissionId, attestation.Snapshot });
+            entity.Property(attestation => attestation.Snapshot).HasMaxLength(SanctionsAttestation.SnapshotLength);
+            entity.Property(attestation => attestation.AttestedAt);
+            entity.HasOne<Submission>().WithMany().HasForeignKey(attestation => attestation.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<AdditionalParty>(entity =>
         {
             entity.ToTable("AdditionalParties");

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using UnderwritingSandbox.Domain.Submissions;
 
 namespace UnderwritingSandbox.Application.Sanctions;
@@ -5,8 +7,41 @@ namespace UnderwritingSandbox.Application.Sanctions;
 public sealed record SanctionsHit(string PartyKind, int PartyId, string PartyName, string EntryId,
     string EntryName, string? ReviewReason, DateTimeOffset? ReviewedAt);
 
-public sealed class SanctionsScreening(ISanctionsList sanctionsList, ISanctionsFalsePositiveStore reviews)
+public sealed record SanctionsReview(IReadOnlyList<SanctionsHit> Hits, string Snapshot, DateTimeOffset? AttestedAt);
+
+public enum AttestationResult { Saved, ScreeningChanged, UnresolvedHits }
+
+public sealed class SanctionsScreening(ISanctionsList sanctionsList, ISanctionsFalsePositiveStore reviews,
+    ISanctionsAttestationStore attestations)
 {
+    public async Task<SanctionsReview> GetReviewAsync(Submission submission, CancellationToken cancellationToken)
+    {
+        var hits = await GetHitsAsync(submission, cancellationToken);
+        var snapshot = GetSnapshot(submission);
+        var attestedAt = hits.Any(hit => hit.ReviewedAt is null)
+            ? null
+            : await attestations.FindAttestedAtAsync(submission.Id, snapshot, cancellationToken);
+        return new(hits, snapshot, attestedAt);
+    }
+
+    public Task<DateTimeOffset?> FindAttestationAsync(Submission submission, CancellationToken cancellationToken = default) =>
+        attestations.FindAttestedAtAsync(submission.Id, GetSnapshot(submission), cancellationToken);
+
+    public async Task<AttestationResult> AttestAsync(Submission submission, string reviewedSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = GetSnapshot(submission);
+        if (!string.Equals(snapshot, reviewedSnapshot, StringComparison.Ordinal))
+            return AttestationResult.ScreeningChanged;
+
+        var hits = await GetHitsAsync(submission, cancellationToken);
+        if (hits.Any(hit => hit.ReviewedAt is null))
+            return AttestationResult.UnresolvedHits;
+
+        await attestations.AddIfMissingAsync(new(submission.Id, snapshot, DateTimeOffset.UtcNow), cancellationToken);
+        return AttestationResult.Saved;
+    }
+
     public async Task<bool> ResolveFalsePositiveAsync(Submission submission, string partyKind, int partyId,
         string entryId, string reason, CancellationToken cancellationToken)
     {
@@ -44,5 +79,19 @@ public sealed class SanctionsScreening(ISanctionsList sanctionsList, ISanctionsF
     {
         foreach (var entry in sanctionsList.FindMatches(partyName))
             hits.Add(new(partyKind, partyId, partyName, entry.Id.ToUpperInvariant(), entry.Name, null, null));
+    }
+
+    private string GetSnapshot(Submission submission)
+    {
+        var inputs = new
+        {
+            SubmissionId = submission.Id,
+            sanctionsList.Revision,
+            Insured = new { submission.InsuredId, submission.Insured.Name },
+            AdditionalParties = submission.AdditionalParties.OrderBy(party => party.Id)
+                .Select(party => new { party.Id, party.Name }).ToArray()
+        };
+
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inputs)));
     }
 }

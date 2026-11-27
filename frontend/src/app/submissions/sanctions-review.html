@@ -2,7 +2,7 @@
   <h3>Sanctions podudaranja</h3>
 </div>
 
-@if (hits().length === 0) {
+@if (review().hits.length === 0) {
   <p>Nema podudaranja sa sanctions listom.</p>
 } @else {
   <div class="table-container">
@@ -15,7 +15,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (hit of hits(); track hit.partyKind + ':' + hit.partyId + ':' + hit.entryId) {
+        @for (hit of review().hits; track hit.partyKind + ':' + hit.partyId + ':' + hit.entryId) {
           <tr>
             <td>{{ hit.partyKind === 'Insured' ? 'Insured' : 'Dodatna strana #' + hit.partyId }} · {{ hit.partyName }}</td>
             <td>{{ hit.entryId }} · {{ hit.entryName }}</td>
@@ -46,4 +46,20 @@
     <button type="submit" [disabled]="saving()">{{ saving() ? 'Čuvam…' : 'Sačuvaj odluku' }}</button>
     <button type="button" [disabled]="saving()" (click)="activeHit.set(null)">Odustani</button>
   </form>
+}
+
+<div class="detail-controls-heading">
+  <h3>Potvrda sanctions pregleda</h3>
+</div>
+@if (review().attestedAt; as attestedAt) {
+  <p><span class="control-badge control-passed">Potvrđeno</span> {{ attestedAt | date:'medium' }}</p>
+} @else if (hasOpenHits()) {
+  <p>Razriješi sva sanctions podudaranja prije potvrde.</p>
+} @else {
+  <button type="button" [disabled]="saving()" (click)="attest()">
+    {{ saving() ? 'Čuvam…' : 'Potvrdi sanctions pregled' }}
+  </button>
+}
+@if (attestationError(); as message) {
+  <p class="error-message" role="alert">{{ message }}</p>
 }

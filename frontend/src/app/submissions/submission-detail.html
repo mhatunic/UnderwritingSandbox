@@ -162,8 +162,8 @@
       <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
     }
 
-    @if (detail.sanctionsHits; as hits) {
-      <app-sanctions-review [submissionId]="detail.submission.id" [hits]="hits" (saved)="reloadDetail()" />
+    @if (detail.sanctionsReview; as review) {
+      <app-sanctions-review [submissionId]="detail.submission.id" [review]="review" (saved)="reloadDetail()" />
     } @else {
       <p class="error-message">Nije moguće učitati sanctions podudaranja.</p>
     }

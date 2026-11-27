@@ -7,3 +7,9 @@ export interface SanctionsHit {
   reviewReason: string | null;
   reviewedAt: string | null;
 }
+
+export interface SanctionsReviewState {
+  hits: SanctionsHit[];
+  snapshot: string;
+  attestedAt: string | null;
+}
