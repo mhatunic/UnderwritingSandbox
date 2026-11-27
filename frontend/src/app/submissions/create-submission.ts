@@ -7,6 +7,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import {
   FormBuilder,
+  FormControl,
   FormGroup,
   ReactiveFormsModule,
   Validators,
@@ -30,8 +31,9 @@ type CreateState =
   | { kind: 'error'; message: string };
 
 type RiskLocationField = `riskLocations[${number}].${'name' | 'countryCode'}`;
+type AdditionalPartyField = `additionalParties[${number}].name`;
 type SubmissionField = 'insuredName' | 'brokerId' | 'classOfBusiness' | 'limit' | 'inceptionDate'
-  | 'proposedInsurerLegalEntityCode' | RiskLocationField;
+  | 'proposedInsurerLegalEntityCode' | RiskLocationField | AdditionalPartyField;
 type SubmissionFieldErrors = Partial<Record<SubmissionField, string>>;
 type RiskLocationForm = FormGroup<ReturnType<typeof riskLocationFields>>;
 type LegalEntityState =
@@ -68,6 +70,7 @@ export class CreateSubmissionPage implements OnInit {
     limit: [0, [Validators.required, Validators.min(1)]],
     inceptionDate: ['', Validators.required],
     riskLocations: this.formBuilder.nonNullable.array<RiskLocationForm>([]),
+    additionalParties: this.formBuilder.nonNullable.array<FormGroup<{ name: FormControl<string> }>>([]),
   });
 
   ngOnInit(): void {
@@ -162,6 +165,25 @@ export class CreateSubmissionPage implements OnInit {
     if (this.createState().kind === 'error') {
       this.createState.set({ kind: 'idle' });
     }
+  }
+
+  protected addAdditionalParty(): void {
+    this.createForm.controls.additionalParties.push(this.formBuilder.nonNullable.group({
+      name: ['', [Validators.required, notWhitespaceOnly]],
+    }));
+  }
+
+  protected additionalPartyField(index: number): AdditionalPartyField {
+    return `additionalParties[${index}].name`;
+  }
+
+  protected removeAdditionalParty(index: number): void {
+    this.createForm.controls.additionalParties.removeAt(index);
+    this.serverFieldErrors.update((errors) => Object.fromEntries(
+      Object.entries(errors).filter(([key]) => !key.startsWith('additionalParties[')),
+    ));
+
+    if (this.createState().kind === 'error') this.createState.set({ kind: 'idle' });
   }
 
   private readServerFieldErrors(error: HttpErrorResponse): SubmissionFieldErrors {

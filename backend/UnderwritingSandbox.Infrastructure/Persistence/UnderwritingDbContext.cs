@@ -49,6 +49,36 @@ public sealed class UnderwritingDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Navigation(s => s.RiskLocations).HasField("_riskLocations")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+            entity.HasMany(s => s.AdditionalParties).WithOne().HasForeignKey(party => party.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(s => s.AdditionalParties).HasField("_additionalParties")
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        modelBuilder.Entity<SanctionsFalsePositive>(entity =>
+        {
+            entity.ToTable("SanctionsFalsePositives");
+            entity.HasKey(review => new { review.SubmissionId, review.PartyKind, review.PartyId, review.EntryId });
+            entity.Property(review => review.Reason).HasMaxLength(SanctionsFalsePositive.MaxReasonLength);
+            entity.HasOne<Submission>().WithMany().HasForeignKey(review => review.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SanctionsAttestation>(entity =>
+        {
+            entity.ToTable("SanctionsAttestations");
+            entity.HasKey(attestation => new { attestation.SubmissionId, attestation.Snapshot });
+            entity.Property(attestation => attestation.Snapshot).HasMaxLength(SanctionsAttestation.SnapshotLength);
+            entity.Property(attestation => attestation.AttestedAt);
+            entity.HasOne<Submission>().WithMany().HasForeignKey(attestation => attestation.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdditionalParty>(entity =>
+        {
+            entity.ToTable("AdditionalParties");
+            entity.HasKey(party => party.Id);
+            entity.Property(party => party.Id).ValueGeneratedOnAdd();
+            entity.Property(party => party.Name).IsRequired();
         });
         modelBuilder.Entity<RiskLocation>(entity =>
         {

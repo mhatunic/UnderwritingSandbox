@@ -57,7 +57,7 @@
     } @else if (detail.submission.riskLocations.length === 0) {
       <p>Nema sačuvanih lokacija rizika.</p>
     } @else {
-      <div class="table-container">
+      <div class="table-container detail-locations-table">
         <table>
           <thead>
             <tr>
@@ -76,14 +76,16 @@
                     <ul>
                       @for (check of checks; track check.code) {
                         <li>
-                          <strong>{{ check.code }}</strong>
-                          <span class="control-badge"
-                            [class.control-passed]="check.status === 'Passed'"
-                            [class.control-amber]="check.status === 'Amber'"
-                            [class.control-failed]="check.status === 'Failed'"
-                            [class.control-not-applicable]="check.status === 'NotApplicable'">
-                            {{ ragLabels[check.status] }}
-                          </span>
+                          <div class="detail-location-result">
+                            <strong>{{ check.code }}</strong>
+                            <span class="control-badge"
+                              [class.control-passed]="check.status === 'Passed'"
+                              [class.control-amber]="check.status === 'Amber'"
+                              [class.control-failed]="check.status === 'Failed'"
+                              [class.control-not-applicable]="check.status === 'NotApplicable'">
+                              {{ ragLabels[check.status] }}
+                            </span>
+                          </div>
                           <p>{{ check.message }}</p>
                         </li>
                       }
@@ -96,6 +98,21 @@
             }
           </tbody>
         </table>
+      </div>
+    }
+
+    @if (detail.submission.additionalParties; as parties) {
+      <div class="detail-parties">
+        <h3>Dodatne strane</h3>
+        @if (parties.length === 0) {
+          <p>Nema sačuvanih dodatnih strana.</p>
+        } @else {
+          <ul>
+            @for (party of parties; track party.id) {
+              <li>{{ party.name }}</li>
+            }
+          </ul>
+        }
       </div>
     }
 
@@ -145,6 +162,12 @@
     } @else {
       <div class="detail-controls-heading"><h3>Kontrole</h3></div>
       <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
+    }
+
+    @if (detail.sanctionsReview; as review) {
+      <app-sanctions-review [submissionId]="detail.submission.id" [review]="review" (saved)="reloadDetail()" />
+    } @else {
+      <p class="error-message">Nije moguće učitati sanctions podudaranja.</p>
     }
 
     <div class="detail-nbi-check">

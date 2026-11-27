@@ -8,6 +8,8 @@ import { Submission } from './submission';
 import { SubmissionControlCheck, SubmissionControls } from './submission-controls';
 import { SubmissionService } from './submission.service';
 import { RiskLocationEditor } from './risk-location-editor';
+import { SanctionsReviewState } from './sanctions-hit';
+import { SanctionsReview } from './sanctions-review';
 
 type DetailState =
   | { kind: 'loading' }
@@ -18,11 +20,12 @@ type DetailState =
       submission: Submission;
       controls: SubmissionControls | null;
       nbiCustomerCheck: SubmissionControlCheck | null;
+      sanctionsReview: SanctionsReviewState | null;
     };
 
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, RiskLocationEditor],
+  imports: [RouterLink, RiskLocationEditor, SanctionsReview],
   templateUrl: './submission-detail.html',
   styleUrls: ['../app.css', './submission-detail.css'],
 })
@@ -89,6 +92,7 @@ export class SubmissionDetailPage implements OnInit {
     return forkJoin({
       submission: this.service.getById(id),
       controls: this.service.getControls(id).pipe(catchError(() => of(null))),
+      sanctionsReview: this.service.getSanctionsReview(id).pipe(catchError(() => of(null))),
       nbiCustomerCheck: this.service.getControls(id, 'NBI').pipe(
         map((report) => report.checks.find((check) => check.code === 'CUSTOMER_VALIDATION') ?? null),
         catchError(() => of(null)),

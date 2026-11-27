@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { CreateSubmissionRequest } from './create-submission-request';
+import { SanctionsHit, SanctionsReviewState } from './sanctions-hit';
 import { Submission, UpdateRiskLocationsRequest } from './submission';
 import { ControlStage, SubmissionControls } from './submission-controls';
 
@@ -26,6 +27,21 @@ export class SubmissionService {
 
   create(request: CreateSubmissionRequest): Observable<Submission> {
     return this.http.post<Submission>('/submissions', request);
+  }
+
+  getSanctionsReview(id: number): Observable<SanctionsReviewState> {
+    return this.http.get<SanctionsReviewState>(`/api/submissions/${id}/sanctions/review`);
+  }
+
+  attestSanctions(id: number, snapshot: string): Observable<void> {
+    return this.http.post<void>(`/api/submissions/${id}/sanctions/attestation`, { snapshot });
+  }
+
+  resolveSanctionsHit(id: number, hit: SanctionsHit, reason: string): Observable<void> {
+    const { partyKind, partyId, entryId } = hit;
+    return this.http.post<void>(`/api/submissions/${id}/sanctions/false-positives`, {
+      partyKind, partyId, entryId, reason,
+    });
   }
 
   updateRiskLocations(id: number, request: UpdateRiskLocationsRequest): Observable<void> {

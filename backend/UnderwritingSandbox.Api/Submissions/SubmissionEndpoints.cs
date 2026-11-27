@@ -92,6 +92,13 @@ internal static class SubmissionEndpoints
                 ValidateRiskLocation(location?.Name, location?.CountryCode, index, errors);
             }
 
+            var parties = request.AdditionalParties ?? [];
+            for (var index = 0; index < parties.Length; index++)
+            {
+                if (string.IsNullOrWhiteSpace(parties[index]?.Name))
+                    errors[$"additionalParties[{index}].name"] = ["Unesi naziv dodatne strane."];
+            }
+
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
@@ -103,6 +110,7 @@ internal static class SubmissionEndpoints
                 request.InceptionDate!.Value,
                 request.ProposedInsurerLegalEntityCode,
                 locations.Select(location => new RiskLocationInput(location!.Name!, location!.CountryCode!)).ToArray(),
+                parties.Select(party => party!.Name!).ToArray(),
                 cancellationToken
             );
 

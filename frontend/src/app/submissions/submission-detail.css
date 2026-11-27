@@ -70,7 +70,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  margin-bottom: 12px;
+  margin: 24px 0 12px;
   padding-top: 16px;
   border-top: 1px solid #e8eef5;
 }
@@ -84,16 +84,29 @@
   margin-bottom: 12px;
 }
 
-.detail-locations-heading h3 {
+.detail-locations-heading h3,
+.detail-controls-heading h3,
+.detail-parties h3 {
   margin: 0;
   color: #243b53;
   font-size: 1.05rem;
 }
 
-.detail-controls-heading h3 {
-  margin: 0;
-  color: #243b53;
-  font-size: 1.05rem;
+.detail-parties {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e8eef5;
+  overflow-wrap: anywhere;
+}
+
+.detail-parties ul {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  color: #334e68;
+}
+
+.detail-parties li + li {
+  margin-top: 4px;
 }
 
 .detail-controls-heading p {
@@ -105,14 +118,10 @@
   font-size: 0.9rem;
 }
 
-.detail-controls-table td:last-child {
-  min-width: 12rem;
+.detail-controls-table table,
+.detail-locations-table table {
   white-space: normal;
-}
-
-.detail-location-checks {
-  min-width: 15rem;
-  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .detail-location-checks ul {
@@ -125,8 +134,15 @@
   margin-top: 10px;
 }
 
-.detail-location-checks .control-badge {
-  margin-inline-start: 8px;
+.detail-location-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.detail-location-result strong {
+  min-inline-size: 0;
 }
 
 .detail-location-checks p {
@@ -169,5 +185,10 @@
 @media (max-width: 480px) {
   .detail-grid {
     grid-template-columns: 1fr;
+  }
+
+  .detail-controls-table :is(th, td),
+  .detail-locations-table :is(th, td) {
+    padding: 10px 8px;
   }
 }

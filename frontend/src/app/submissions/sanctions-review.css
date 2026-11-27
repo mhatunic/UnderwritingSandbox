@@ -1,0 +1,101 @@
+:host {
+  display: block;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e8eef5;
+  overflow-wrap: anywhere;
+}
+
+.sanctions-heading {
+  margin: 0 0 12px;
+  color: #243b53;
+  font-size: 1.05rem;
+}
+
+.sanctions-hits {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sanctions-hit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 14px 18px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.sanctions-hit dt {
+  margin-bottom: 6px;
+  color: #52667a;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.sanctions-hit dd,
+.sanctions-attestation p {
+  margin: 0;
+}
+
+.sanctions-hit dd {
+  color: #243b53;
+}
+
+.sanctions-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+}
+
+.sanctions-field input {
+  box-sizing: border-box;
+}
+
+.sanctions-field input[aria-invalid='true'] {
+  border-color: #c64a4a;
+}
+
+.sanctions-field p {
+  min-block-size: 1.35em;
+  margin: 6px 0 0;
+  line-height: 1.35;
+}
+
+.sanctions-actions,
+.sanctions-attestation-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.sanctions-secondary {
+  border: 1px solid #dbe5f0;
+  color: #1e4fa3;
+  background: #fff;
+}
+
+.sanctions-secondary:hover:not(:disabled) {
+  background: #edf4ff;
+}
+
+.sanctions-attestation {
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.sanctions-attestation .error-message {
+  margin-top: 8px;
+}

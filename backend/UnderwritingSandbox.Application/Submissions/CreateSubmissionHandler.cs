@@ -23,6 +23,7 @@ public sealed class CreateSubmissionHandler(
         DateOnly inceptionDate,
         string? proposedInsurerLegalEntityCode,
         IReadOnlyList<RiskLocationInput> riskLocations,
+        IReadOnlyList<string> additionalPartyNames,
         CancellationToken cancellationToken)
     {
         var legalEntity = proposedInsurerLegalEntityCode is null
@@ -42,6 +43,7 @@ public sealed class CreateSubmissionHandler(
             inceptionDate,
             legalEntity?.Code,
             riskLocations,
+            additionalPartyNames,
             cancellationToken);
 
         return submission is null

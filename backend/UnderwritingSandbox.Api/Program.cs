@@ -3,11 +3,13 @@ using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Licensing;
+using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
+using UnderwritingSandbox.Application.Sanctions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Infrastructure.Brokers;
@@ -15,6 +17,7 @@ using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
+using UnderwritingSandbox.Infrastructure.Sanctions;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 const string brokerCheckRegion = "EUROPE";
@@ -27,6 +30,7 @@ builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
 builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
+builder.Services.AddScoped<ISubmissionControl, SanctionsScreeningRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
@@ -51,6 +55,15 @@ builder.Services.AddOptions<RiskLocationCountryOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<IRiskLocationCountryLookup>(services =>
     new ConfiguredRiskLocationCountryLookup(services.GetRequiredService<IOptions<RiskLocationCountryOptions>>().Value));
+builder.Services.AddSingleton<IValidateOptions<SanctionsOptions>, SanctionsOptionsValidator>();
+builder.Services.AddOptions<SanctionsOptions>()
+    .BindConfiguration(SanctionsOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .ValidateOnStart();
+builder.Services.AddSingleton<ISanctionsList>(services =>
+    new ConfiguredSanctionsList(services.GetRequiredService<IOptions<SanctionsOptions>>().Value));
+builder.Services.AddScoped<ISanctionsFalsePositiveStore, EfSanctionsFalsePositiveStore>();
+builder.Services.AddScoped<ISanctionsAttestationStore, EfSanctionsAttestationStore>();
+builder.Services.AddScoped<SanctionsScreening>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -64,6 +77,9 @@ var app = builder.Build();
 // Initialize the rule matrix at startup so it changes only when the API restarts.
 app.Services.GetRequiredService<ILicensingRuleLookup>();
 app.Services.GetRequiredService<IRiskLocationCountryLookup>();
+
+// Validate the sanctions list before startup work touches the database.
+app.Services.GetRequiredService<ISanctionsList>();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -82,6 +98,7 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapBrokerEndpoints(brokerCheckRegion);
 app.MapCustomerReviewEndpoints();
 app.MapLicensingEndpoints();
+app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 
 app.Run();
