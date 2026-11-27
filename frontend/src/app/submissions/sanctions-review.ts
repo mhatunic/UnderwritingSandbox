@@ -12,7 +12,7 @@ import { SubmissionService } from './submission.service';
   selector: 'app-sanctions-review',
   imports: [ReactiveFormsModule, DatePipe],
   templateUrl: './sanctions-review.html',
-  styleUrls: ['../app.css', './submission-detail.css'],
+  styleUrls: ['../app.css', './sanctions-review.css'],
 })
 export class SanctionsReview {
   private readonly service = inject(SubmissionService);
