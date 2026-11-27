@@ -124,6 +124,33 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("RiskLocations", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.SanctionsFalsePositive", b =>
+                {
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PartyKind")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EntryId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SubmissionId", "PartyKind", "PartyId", "EntryId");
+
+                    b.ToTable("SanctionsFalsePositives", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
                 {
                     b.Property<int>("Id")
@@ -195,6 +222,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
                         .WithMany("RiskLocations")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.SanctionsFalsePositive", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
+                        .WithMany()
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

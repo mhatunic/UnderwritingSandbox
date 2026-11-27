@@ -8,7 +8,7 @@ public static class SanctionsScreeningControl
             return new(ControlStatus.NotApplicable, "Sanctions provjera se primjenjuje na Quote i Bind.");
 
         if (hits.Count == 0)
-            return new(ControlStatus.Passed, "Nema podudaranja sa sanctions listom.");
+            return new(ControlStatus.Passed, "Nema nerazriješenih podudaranja sa sanctions listom.");
 
         var status = stage == ControlStage.Bind ? ControlStatus.Failed : ControlStatus.Amber;
         return new(status, $"Potrebno je razriješiti podudaranja: {string.Join("; ", hits)}.");

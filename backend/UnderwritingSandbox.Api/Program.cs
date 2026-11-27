@@ -61,6 +61,8 @@ builder.Services.AddOptions<SanctionsOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<ISanctionsList>(services =>
     new ConfiguredSanctionsList(services.GetRequiredService<IOptions<SanctionsOptions>>().Value));
+builder.Services.AddScoped<ISanctionsFalsePositiveStore, EfSanctionsFalsePositiveStore>();
+builder.Services.AddScoped<SanctionsScreening>();
 
 var connectionString = builder.Configuration.GetConnectionString("Underwriting");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -95,6 +97,7 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapBrokerEndpoints(brokerCheckRegion);
 app.MapCustomerReviewEndpoints();
 app.MapLicensingEndpoints();
+app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 
 app.Run();

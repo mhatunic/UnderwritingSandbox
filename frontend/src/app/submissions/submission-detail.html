@@ -162,6 +162,12 @@
       <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
     }
 
+    @if (detail.sanctionsHits; as hits) {
+      <app-sanctions-review [submissionId]="detail.submission.id" [hits]="hits" (saved)="reloadDetail()" />
+    } @else {
+      <p class="error-message">Nije moguće učitati sanctions podudaranja.</p>
+    }
+
     <div class="detail-nbi-check">
       <h4>NBI provjera klijenta</h4>
       @if (detail.nbiCustomerCheck; as check) {

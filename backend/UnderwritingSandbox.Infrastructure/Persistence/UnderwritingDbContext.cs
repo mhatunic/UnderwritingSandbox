@@ -54,6 +54,15 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Navigation(s => s.AdditionalParties).HasField("_additionalParties")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
         });
+        modelBuilder.Entity<SanctionsFalsePositive>(entity =>
+        {
+            entity.ToTable("SanctionsFalsePositives");
+            entity.HasKey(review => new { review.SubmissionId, review.PartyKind, review.PartyId, review.EntryId });
+            entity.Property(review => review.Reason).HasMaxLength(SanctionsFalsePositive.MaxReasonLength);
+            entity.HasOne<Submission>().WithMany().HasForeignKey(review => review.SubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<AdditionalParty>(entity =>
         {
             entity.ToTable("AdditionalParties");

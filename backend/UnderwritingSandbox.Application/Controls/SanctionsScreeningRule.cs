@@ -3,27 +3,21 @@ using UnderwritingSandbox.Domain.Controls;
 
 namespace UnderwritingSandbox.Application.Controls;
 
-public sealed class SanctionsScreeningRule(ISanctionsList sanctionsList) : ISubmissionControl
+public sealed class SanctionsScreeningRule(SanctionsScreening screening) : ISubmissionControl
 {
     public string Code => "SANCTIONS_SCREENING";
 
-    public Task<IReadOnlyList<ControlCheckResult>> EvaluateAsync(ControlContext context)
+    public async Task<IReadOnlyList<ControlCheckResult>> EvaluateAsync(ControlContext context)
     {
-        var hits = new List<string>();
-        if (context.Stage is ControlStage.Quote or ControlStage.Bind)
-        {
-            AddMatches(hits, "Insured", context.Submission.Insured.Name);
-            foreach (var party in context.Submission.AdditionalParties)
-                AddMatches(hits, $"Dodatna strana #{party.Id}", party.Name);
-        }
+        if (context.Stage is not (ControlStage.Quote or ControlStage.Bind))
+            return [new(SanctionsScreeningControl.Evaluate(context.Stage, []))];
 
-        return Task.FromResult<IReadOnlyList<ControlCheckResult>>([
-            new(SanctionsScreeningControl.Evaluate(context.Stage, hits))]);
-    }
+        var unresolved = (await screening.GetHitsAsync(context.Submission))
+            .Where(hit => hit.ReviewedAt is null)
+            .Select(hit => $"{(hit.PartyKind == "Insured" ? "Insured" : $"Dodatna strana #{hit.PartyId}")} " +
+                $"„{hit.PartyName}” → {hit.EntryId} ({hit.EntryName})")
+            .ToArray();
 
-    private void AddMatches(List<string> hits, string partyLabel, string partyName)
-    {
-        foreach (var entry in sanctionsList.FindMatches(partyName))
-            hits.Add($"{partyLabel} „{partyName}” → {entry.Id} ({entry.Name})");
+        return [new(SanctionsScreeningControl.Evaluate(context.Stage, unresolved))];
     }
 }
