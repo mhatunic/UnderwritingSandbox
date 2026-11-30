@@ -75,6 +75,54 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("Quotes", (string)null);
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.QuoteOption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Deductible")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Limit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Premium")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("QuoteId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuoteId");
+
+                    b.ToTable("QuoteOptions", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.AdditionalParty", b =>
                 {
                     b.Property<int>("Id")
@@ -226,6 +274,24 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.QuoteOption", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Quotes.Quote", null)
+                        .WithMany("Options")
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.AdditionalParty", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Submissions.Submission", null)
@@ -279,6 +345,11 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
 
                     b.Navigation("Insured");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>
+                {
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Submissions.Submission", b =>
