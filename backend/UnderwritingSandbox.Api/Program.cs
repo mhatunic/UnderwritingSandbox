@@ -111,6 +111,6 @@ app.MapCustomerReviewEndpoints();
 app.MapLicensingEndpoints();
 app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
-app.MapQuoteEndpoints();
+app.MapQuoteEndpoints(brokerCheckRegion);
 
 app.Run();

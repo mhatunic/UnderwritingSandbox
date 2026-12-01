@@ -11,7 +11,7 @@ public sealed class CreateQuotePipelineTests
         var mediator = new Mediator<CreateQuoteCommand, CreateQuoteResult>(
             new HandlerThatMustNotRun(), [new CreateQuoteValidationBehavior()]);
 
-        var result = await mediator.SendAsync(new(12, -100m, 1_000_000m, 10_000m), CancellationToken.None);
+        var result = await mediator.SendAsync(new(12, -100m, 1_000_000m, 10_000m, "EUROPE"), CancellationToken.None);
 
         var invalid = Assert.IsType<CreateQuoteResult.Invalid>(result);
         Assert.Equal(["Premium ne može biti negativan."], invalid.Errors["premium"]);

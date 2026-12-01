@@ -44,6 +44,12 @@
       </div>
     </dl>
 
+    @let quoteStatus = detail.controls?.overallStatus;
+    <app-create-quote [submissionId]="detail.submission.id"
+      [blockedReason]="!quoteStatus ? 'Quote kontrole nisu dostupne. Osvježi stranicu i pokušaj ponovo.'
+        : quoteStatus === 'Failed' ? 'Quote je blokiran. Pregledaj kontrole sa statusom Failed ispod.'
+        : null" />
+
     <div class="detail-locations-heading">
       <h3>Risk locations</h3>
       @if (!editingLocations()) {

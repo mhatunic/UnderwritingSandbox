@@ -10,6 +10,7 @@ import { SubmissionService } from './submission.service';
 import { RiskLocationEditor } from './risk-location-editor';
 import { SanctionsReviewState } from './sanctions-hit';
 import { SanctionsReview } from './sanctions-review';
+import { CreateQuote } from '../quotes/create-quote';
 
 type DetailState =
   | { kind: 'loading' }
@@ -25,7 +26,7 @@ type DetailState =
 
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, RiskLocationEditor, SanctionsReview],
+  imports: [RouterLink, RiskLocationEditor, SanctionsReview, CreateQuote],
   templateUrl: './submission-detail.html',
   styleUrls: ['../app.css', './submission-detail.css'],
 })
