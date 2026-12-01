@@ -1,0 +1,116 @@
+:host {
+  display: block;
+  margin-top: 16px;
+  container-type: inline-size;
+}
+
+.bind-panel {
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+}
+
+.bind-header,
+.bind-title,
+.bind-check-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.bind-header,
+.bind-check-heading {
+  justify-content: space-between;
+}
+
+.bind-header {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f5f8fc;
+}
+
+.bind-title h4 {
+  margin: 0;
+  color: #243b53;
+}
+
+.bind-title .control-badge {
+  font-size: 0.85rem;
+}
+
+.bind-action {
+  padding: 8px 12px;
+  border: 1px solid #bfd1ea;
+  color: #1d4f9c;
+  background: #fff;
+  font-size: 0.875rem;
+}
+
+.bind-action:hover:not(:disabled) {
+  background: #eaf2ff;
+}
+
+.bind-action:focus-visible {
+  outline: 2px solid #2563c9;
+  outline-offset: 2px;
+}
+
+.bind-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bind-check {
+  padding: 9px 12px;
+  border-top: 1px solid #e2eaf4;
+  overflow-wrap: anywhere;
+}
+
+.bind-check-heading strong {
+  color: #334e68;
+  font-size: 0.82rem;
+}
+
+.bind-check .control-badge {
+  padding: 3px 8px;
+  font-size: 0.78rem;
+}
+
+.control-not-applicable {
+  color: #475569;
+  background: #e8edf4;
+}
+
+.bind-check p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.bind-panel .error-message {
+  margin: 0;
+  padding: 10px 12px;
+}
+
+@container (min-width: 34rem) {
+  .bind-check {
+    display: grid;
+    grid-template-columns: minmax(0, 10.5rem) minmax(5rem, max-content) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+
+  .bind-check-heading {
+    display: contents;
+  }
+
+  .bind-check-heading strong,
+  .bind-check p {
+    margin: 2px 0 0;
+  }
+
+  .bind-check .control-badge {
+    justify-self: start;
+  }
+}

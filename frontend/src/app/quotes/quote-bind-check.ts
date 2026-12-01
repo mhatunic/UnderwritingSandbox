@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -10,13 +11,9 @@ type BindCheckState =
 
 @Component({
   selector: 'app-quote-bind-check',
+  imports: [NgTemplateOutlet],
   templateUrl: './quote-bind-check.html',
-  styleUrl: '../app.css',
-  styles: [`
-    :host { display: block; margin-top: 16px; }
-    ul { padding-inline-start: 20px; }
-    li + li { margin-top: 6px; }
-  `],
+  styleUrls: ['../app.css', './quote-bind-check.css'],
 })
 export class QuoteBindCheck {
   private readonly submissions = inject(SubmissionService);

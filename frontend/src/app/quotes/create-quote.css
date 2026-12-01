@@ -19,8 +19,7 @@ fieldset {
   border: 0;
 }
 
-.quote-fields,
-.quote-confirmation dl {
+.quote-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 12px;
@@ -63,26 +62,51 @@ fieldset {
 }
 
 .quote-confirmation {
-  margin-top: 14px;
-  padding: 12px;
-  border: 1px solid #c7e5d4;
-  border-radius: 8px;
-  background: #f2fbf6;
+  margin-top: 16px;
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #fff;
 }
 
-.quote-confirmation p,
-.quote-confirmation dd {
+.quote-confirmation .quote-confirmation-status {
   margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #edf9f2;
   font-weight: 700;
 }
 
-.quote-confirmation dl {
-  margin: 10px 0 0;
+.quote-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
 }
 
-.quote-confirmation dt {
+.quote-summary > div {
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid #e1eaf5;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.quote-summary .quote-summary-price {
+  background: #eef5ff;
+}
+
+.quote-summary dt {
   color: #52667a;
   font-size: 0.8rem;
+}
+
+.quote-summary dd {
+  margin: 3px 0 0;
+  color: #243b53;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .quote-override-form,

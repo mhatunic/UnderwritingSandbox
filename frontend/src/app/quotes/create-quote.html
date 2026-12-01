@@ -62,16 +62,18 @@
   </form>
 
   @if (saveState.kind === 'success') {
-    <div class="quote-confirmation" role="status">
-      <p class="success-message">Quote #{{ saveState.quote.id }} je sačuvan.</p>
+    <div class="quote-confirmation">
+      <p class="quote-confirmation-status success-message" role="status">
+        Quote #{{ saveState.quote.id }} je sačuvan.
+      </p>
       @if (saveState.quote.options[0]; as option) {
-        <dl>
+        <dl class="quote-summary">
           <div><dt>Prva opcija</dt><dd>#{{ option.id }}</dd></div>
           <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
           <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
           <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
-          <div><dt>Technical price</dt><dd>{{ (saveState.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
-          <div><dt>Benchmark price</dt><dd>{{ (saveState.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
+          <div class="quote-summary-price"><dt>Technical price</dt><dd>{{ (saveState.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
+          <div class="quote-summary-price"><dt>Benchmark price</dt><dd>{{ (saveState.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
           @if (saveState.quote.isRenewal) {
             <div><dt>Expiring premium</dt><dd>{{ saveState.quote.expiringPremium | number:'1.2-2' }}</dd></div>
             <div><dt>Izračunati rate change</dt><dd>{{ saveState.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
