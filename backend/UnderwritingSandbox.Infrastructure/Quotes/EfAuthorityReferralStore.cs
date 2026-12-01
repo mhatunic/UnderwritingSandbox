@@ -10,6 +10,18 @@ public sealed class EfAuthorityReferralStore(UnderwritingDbContext context) : IA
 {
     internal const string PendingIndex = "UX_AuthorityReferrals_Pending";
 
+    public async Task<IReadOnlyList<PendingAuthorityReferral>> GetPendingAsync(
+        string underwriterId, CancellationToken cancellationToken) =>
+        await (from referral in context.AuthorityReferrals
+               join option in context.Set<QuoteOption>() on referral.QuoteOptionId equals option.Id
+               join quote in context.Quotes on option.QuoteId equals quote.Id
+               join submission in context.Submissions on quote.SubmissionId equals submission.Id
+               where referral.UnderwriterId == underwriterId && referral.ApprovedAt == null
+               orderby referral.RequestedAt, referral.Id
+               select new PendingAuthorityReferral(referral.Id, submission.Id, quote.Id, option.Id,
+                   submission.Insured.Name, referral.UnderwriterId, referral.RequestedLimit, option.Limit,
+                   referral.RequestedAt)).ToListAsync(cancellationToken);
+
     public Task<AuthorityReferral?> FindLatestAsync(int optionId, string underwriterId, CancellationToken cancellationToken) =>
         ForOption(optionId, underwriterId).AsNoTracking().OrderByDescending(referral => referral.Id)
             .FirstOrDefaultAsync(cancellationToken);

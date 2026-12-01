@@ -124,7 +124,7 @@
       }
       @if (saveState.quote.options[0]; as option) {
         <app-quote-authority [submissionId]="saveState.quote.submissionId" [quoteId]="saveState.quote.id"
-          [optionId]="option.id" [optionLimit]="option.limit" (approvalSaved)="bindCheck.refreshIfChecked()" />
+          [optionId]="option.id" [optionLimit]="option.limit" (statusRefreshed)="bindCheck.refreshIfChecked()" />
         <app-quote-bind-check #bindCheck [submissionId]="saveState.quote.submissionId"
           [quoteId]="saveState.quote.id" [quoteOptionId]="option.id" />
       }

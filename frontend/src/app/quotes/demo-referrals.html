@@ -1,0 +1,75 @@
+@let view = state();
+@let current = selected();
+
+<section>
+  <header class="referrals-heading">
+    <h2>Demo Referrals</h2>
+    <button class="secondary" type="button" (click)="reload()" [disabled]="view.kind === 'loading' || saving()">
+      Osvježi listu
+    </button>
+  </header>
+
+  @if (notice(); as message) {
+    <p class="success-message" role="status">{{ message }}</p>
+  }
+
+  @if (view.kind === 'loading') {
+    <p role="status">Učitavam otvorene referrale…</p>
+  } @else if (view.kind === 'error') {
+    <p class="error-message" role="alert">{{ view.message }}</p>
+  } @else {
+    <p>Demo approver <strong>{{ view.queue.approverId }}</strong></p>
+
+    @if (view.queue.referrals.length === 0) {
+      <p>Nema otvorenih referrala.</p>
+    }
+
+    @for (referral of view.queue.referrals; track referral.id) {
+      <article class="referral-card">
+        <div class="referrals-heading">
+          <div>
+            <h3>{{ referral.insuredName }}</h3>
+            <p>Referral #{{ referral.id }} · Quote #{{ referral.quoteId }} · Opcija #{{ referral.quoteOptionId }}</p>
+          </div>
+          <span class="control-badge control-amber">Pending</span>
+        </div>
+
+        <dl class="referral-facts">
+          <div><dt>Underwriter</dt><dd>{{ referral.underwriterId }}</dd></div>
+          <div><dt>Zatraženi limit</dt><dd>{{ referral.requestedLimit | number:'1.2-2' }}</dd></div>
+          <div><dt>Trenutni limit</dt><dd>{{ referral.currentLimit | number:'1.2-2' }}</dd></div>
+          <div><dt>Poslano</dt><dd>{{ referral.requestedAt | date:'dd.MM.yyyy. HH:mm' }}</dd></div>
+        </dl>
+
+        <div class="referral-buttons">
+          <a [routerLink]="['/submissions', referral.submissionId]">Submission #{{ referral.submissionId }}</a>
+          @if (current?.id !== referral.id) {
+            <button type="button" (click)="review(referral)" [disabled]="saving()">Pregledaj zahtjev</button>
+          }
+        </div>
+
+        @if (current?.id === referral.id) {
+          @let invalidLimit = approvalForm.controls.approvedLimit.touched && approvalForm.controls.approvedLimit.invalid;
+          <form [formGroup]="approvalForm" class="approval-form" (ngSubmit)="approve(referral)">
+            <label for="demo-approved-limit">Maksimalni odobreni limit</label>
+            <input id="demo-approved-limit" type="number" [min]="minimumLimit(referral)" step="0.01"
+              formControlName="approvedLimit" [readOnly]="saving()" [attr.aria-invalid]="invalidLimit"
+              aria-describedby="demo-approved-limit-error" />
+            <small id="demo-approved-limit-error">
+              @if (invalidLimit) {
+                Unesi iznos od najmanje {{ minimumLimit(referral) | number:'1.2-2' }}.
+              }
+            </small>
+            @if (approvalError(); as error) {
+              <p class="error-message" role="alert">{{ error }}</p>
+            }
+            <div class="referral-buttons">
+              <button type="submit" [disabled]="saving()">{{ saving() ? 'Čuvam…' : 'Approve (demo)' }}</button>
+              <button class="secondary" type="button" (click)="closeReview()" [disabled]="saving()">Odustani</button>
+            </div>
+          </form>
+        }
+      </article>
+    }
+  }
+</section>

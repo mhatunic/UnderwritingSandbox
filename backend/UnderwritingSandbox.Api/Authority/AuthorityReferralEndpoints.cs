@@ -8,6 +8,15 @@ internal static class AuthorityReferralEndpoints
 
     public static void MapAuthorityReferralEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/submissions/authority-referrals", async Task<IResult> (
+            AuthorityReferralHandler handler, CancellationToken cancellationToken) =>
+        {
+            var queue = await handler.GetPendingAsync(cancellationToken);
+            return queue is not null ? Results.Ok(queue) : Results.Json(
+                new { message = "Demo approver nema ovlasti za pregled zahtjeva." },
+                statusCode: StatusCodes.Status403Forbidden);
+        });
+
         var group = app.MapGroup("/submissions/{submissionId:int}/quotes/{quoteId:int}/options/{optionId:int}/referrals");
 
         group.MapGet("", async (int submissionId, int quoteId, int optionId, AuthorityReferralHandler handler,

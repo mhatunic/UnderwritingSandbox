@@ -1,5 +1,4 @@
 @let view = state();
-@let pendingAction = action();
 
 <div class="authority-panel">
   <div class="authority-heading">
@@ -33,31 +32,16 @@
 
   @if (view.kind === 'ready') {
     @if (canRefer()) {
-      <button type="button" (click)="refer()" [disabled]="pendingAction !== null">
-        {{ pendingAction === 'referring' ? 'Šaljem…' : 'Refer' }}
+      <button type="button" (click)="refer()" [disabled]="referring()">
+        {{ referring() ? 'Šaljem…' : 'Refer' }}
       </button>
     }
 
-    @if (view.referral; as referral) {
-      @if (referral.approvedAt === null) {
-        <form class="approval-row" [formGroup]="approvalForm" (ngSubmit)="approve(referral)">
-          <div class="approval-field">
-            <label for="authority-approval-limit">Maksimalni odobreni limit</label>
-            <input id="authority-approval-limit" type="number" [min]="minimumApprovedLimit()" step="0.01"
-              formControlName="approvedLimit" [readOnly]="pendingAction !== null"
-              aria-describedby="authority-approval-error"
-              [attr.aria-invalid]="approvedLimit.touched && approvedLimit.invalid" />
-            <small id="authority-approval-error">
-              @if (approvedLimit.touched && approvedLimit.invalid) {
-                Unesi iznos od najmanje {{ minimumApprovedLimit() | number:'1.2-2' }}.
-              }
-            </small>
-          </div>
-          <button type="submit" [disabled]="pendingAction !== null">
-            {{ pendingAction === 'approving' ? 'Čuvam…' : 'Approve (demo)' }}
-          </button>
-        </form>
-      }
+    @if (view.referral && view.referral.approvedAt === null) {
+      <div class="referral-actions">
+        <a routerLink="/demo-referrals" target="_blank" rel="noopener">Demo Referrals (novi tab)</a>
+        <button type="button" (click)="refresh()">Osvježi status</button>
+      </div>
     }
   }
 
@@ -65,6 +49,6 @@
     <p class="error-message" role="alert">{{ message }}</p>
   }
   @if (view.kind === 'error' || actionError()) {
-    <button type="button" (click)="reload()" [disabled]="pendingAction !== null">Osvježi provjeru</button>
+    <button type="button" (click)="refresh()" [disabled]="referring()">Osvježi provjeru</button>
   }
 </div>

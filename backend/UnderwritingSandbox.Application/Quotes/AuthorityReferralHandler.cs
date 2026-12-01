@@ -7,9 +7,21 @@ public enum AuthorityReferralStatus { Success, Created, NotFound, InvalidLimit, 
 public sealed record AuthorityReferralResult(AuthorityReferralStatus Status,
     AuthorityReferral? Referral = null, string? Message = null);
 
+public sealed record DemoAuthorityReferralQueue(string ApproverId, IReadOnlyList<PendingAuthorityReferral> Referrals);
+
 public sealed class AuthorityReferralHandler(
     IQuoteRepository quotes, IAuthorityReferralStore referrals, IUnderwriterAuthorityProvider authority)
 {
+    public async Task<DemoAuthorityReferralQueue?> GetPendingAsync(CancellationToken cancellationToken)
+    {
+        var underwriter = authority.GetUnderwriter();
+        var approver = authority.GetApprover();
+        if (underwriter is null || approver is not { CanApprove: true } || approver.Id == underwriter.Id)
+            return null;
+
+        return new(approver.Id, await referrals.GetPendingAsync(underwriter.Id, cancellationToken));
+    }
+
     public async Task<AuthorityReferralResult> GetAsync(
         int submissionId, int quoteId, int optionId, CancellationToken cancellationToken)
     {
