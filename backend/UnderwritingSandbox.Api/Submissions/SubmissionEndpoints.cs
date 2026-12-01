@@ -1,4 +1,5 @@
 using UnderwritingSandbox.Application.Controls;
+using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Domain.Submissions;
@@ -24,7 +25,7 @@ internal static class SubmissionEndpoints
         });
 
         app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
-            int id, string? stage, ISubmissionRepository store, ControlsEngine engine,
+            int id, string? stage, int? quoteId, ISubmissionRepository store, IQuoteRepository quotes, ControlsEngine engine,
             CancellationToken cancellationToken) =>
         {
             var controlStage = stage?.Trim().ToUpperInvariant() switch
@@ -41,16 +42,29 @@ internal static class SubmissionEndpoints
                     ["stage"] = ["Stage mora biti Quote, Bind ili NBI."]
                 });
 
+            if (quoteId is not null && (controlStage != ControlStage.Bind || quoteId <= 0))
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["quoteId"] = ["Važeći quote ID možeš navesti samo uz stage=Bind."]
+                });
+
             var submission = await store.FindAsync(id);
             if (submission is null)
                 return Results.NotFound();
 
+            var quote = quoteId is int selectedQuoteId
+                ? await quotes.FindAsync(id, selectedQuoteId, cancellationToken)
+                : null;
+            if (quoteId is not null && quote is null)
+                return Results.NotFound(new { message = "Quote nije pronađen za ovaj submission." });
+
             var report = await engine.EvaluateAsync(
-                new ControlContext(submission, brokerCheckRegion, controlStage.Value), cancellationToken);
+                new ControlContext(submission, brokerCheckRegion, controlStage.Value, quote), cancellationToken);
 
             return Results.Ok(new
             {
                 submissionId = id,
+                quoteId = quote?.Id,
                 stage = controlStage == ControlStage.Nbi ? "NBI" : controlStage.Value.ToString(),
                 overallStatus = report.OverallStatus.ToString(),
                 checks = report.Checks.Select(check => new

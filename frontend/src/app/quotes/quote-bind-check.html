@@ -1,0 +1,28 @@
+@let checkState = state();
+
+<button type="button" (click)="check()" [disabled]="checkState.kind === 'loading'">
+  {{ checkState.kind === 'loading' ? 'Provjeravam Bind…' : 'Provjeri Bind' }}
+</button>
+
+<div aria-live="polite">
+  @if (checkState.kind === 'success') {
+    @let report = checkState.report;
+    <p>
+      <strong>Bind provjera za Quote #{{ report.quoteId ?? quoteId() }}</strong>
+      <span class="control-badge"
+        [class.control-passed]="report.overallStatus === 'Passed'"
+        [class.control-amber]="report.overallStatus === 'Amber'"
+        [class.control-failed]="report.overallStatus === 'Failed'"
+        [class.control-not-applicable]="report.overallStatus === 'NotApplicable'">
+        {{ report.overallStatus }}
+      </span>
+    </p>
+    <ul>
+      @for (item of report.checks; track $index) {
+        <li><strong>{{ item.code }} · {{ item.status }}</strong> — {{ item.message }}</li>
+      }
+    </ul>
+  } @else if (checkState.kind === 'error') {
+    <p class="error-message">Bind provjera trenutno nije dostupna.</p>
+  }
+</div>

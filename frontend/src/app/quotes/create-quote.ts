@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
+import { QuoteBindCheck } from './quote-bind-check';
 
 type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
@@ -17,7 +18,7 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe],
+  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
 })

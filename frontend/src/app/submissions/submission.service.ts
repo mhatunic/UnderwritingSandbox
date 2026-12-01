@@ -19,9 +19,9 @@ export class SubmissionService {
     return this.http.get<Submission>(`/api/submissions/${id}`);
   }
 
-  getControls(id: number, stage: ControlStage = 'Quote'): Observable<SubmissionControls> {
+  getControls(id: number, stage: ControlStage = 'Quote', quoteId?: number): Observable<SubmissionControls> {
     return this.http.get<SubmissionControls>(`/api/submissions/${id}/controls`, {
-      params: { stage },
+      params: quoteId === undefined ? { stage } : { stage, quoteId },
     });
   }
 
