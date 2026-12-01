@@ -3,7 +3,8 @@ using UnderwritingSandbox.Domain.Quotes;
 namespace UnderwritingSandbox.Application.Quotes.CreateQuote;
 
 public sealed record CreateQuoteCommand(
-    int SubmissionId, decimal? Premium, decimal? Limit, decimal? Deductible, string BrokerRegion);
+    int SubmissionId, decimal? Premium, decimal? Limit, decimal? Deductible, string BrokerRegion,
+    bool IsRenewal = false, decimal? ExpiringPremium = null);
 
 public abstract record CreateQuoteResult
 {

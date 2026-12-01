@@ -5,7 +5,8 @@ namespace UnderwritingSandbox.Api.Quotes;
 
 internal static class QuoteEndpoints
 {
-    private sealed record CreateQuoteRequest(decimal? Premium, decimal? Limit, decimal? Deductible);
+    private sealed record CreateQuoteRequest(decimal? Premium, decimal? Limit, decimal? Deductible,
+        bool IsRenewal = false, decimal? ExpiringPremium = null);
 
     public static void MapQuoteEndpoints(this IEndpointRouteBuilder app, string brokerCheckRegion)
     {
@@ -15,7 +16,7 @@ internal static class QuoteEndpoints
         {
             var result = await mediator.SendAsync(
                 new CreateQuoteCommand(submissionId, request.Premium, request.Limit, request.Deductible,
-                    brokerCheckRegion),
+                    brokerCheckRegion, request.IsRenewal, request.ExpiringPremium),
                 cancellationToken);
 
             return result switch
@@ -30,6 +31,9 @@ internal static class QuoteEndpoints
                 {
                     id = created.Quote.Id,
                     submissionId = created.Quote.SubmissionId,
+                    isRenewal = created.Quote.IsRenewal,
+                    expiringPremium = created.Quote.ExpiringPremium,
+                    rateChangePercent = created.Quote.RateChangePercent,
                     options = created.Quote.Options.Select(option => new
                     {
                         id = option.Id,

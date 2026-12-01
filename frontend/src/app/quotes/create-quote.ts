@@ -6,7 +6,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 
 import { CreateQuoteRequest, Quote, QuoteService } from './quote.service';
 
-type QuoteField = keyof CreateQuoteRequest;
+type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
   | { kind: 'idle' | 'saving' }
   | { kind: 'success'; quote: Quote }
@@ -29,7 +29,22 @@ export class CreateQuote {
     premium: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
     limit: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
     deductible: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    isRenewal: new FormControl(false, { nonNullable: true }),
+    expiringPremium: new FormControl<number | null>(
+      { value: null, disabled: true }, [Validators.required, Validators.min(0.01)],
+    ),
   });
+
+  constructor() {
+    const { isRenewal, expiringPremium } = this.form.controls;
+    isRenewal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((renewal) => {
+      if (renewal) {
+        expiringPremium.enable();
+      } else {
+        expiringPremium.reset({ value: null, disabled: true });
+      }
+    });
+  }
 
   protected submit(): void {
     if (this.blockedReason() || this.state().kind === 'saving') return;
@@ -56,7 +71,8 @@ export class CreateQuote {
     if (control.hasError('server')) return control.getError('server');
     if (control.hasError('required')) return 'Unesi iznos.';
     if (control.hasError('min')) {
-      return field === 'limit' ? 'Limit mora biti najmanje 0,01.' : 'Iznos ne može biti negativan.';
+      const minimum = control.getError('min').min;
+      return minimum === 0.01 ? 'Iznos mora biti najmanje 0,01.' : 'Iznos ne može biti negativan.';
     }
     return null;
   }
@@ -73,7 +89,7 @@ export class CreateQuote {
     if (error.status === 400) {
       const errors = (error.error as { errors?: Record<string, string[]> } | null)?.errors;
       let hasFieldErrors = false;
-      for (const field of ['premium', 'limit', 'deductible'] as const) {
+      for (const field of ['premium', 'limit', 'deductible', 'expiringPremium'] as const) {
         const message = errors?.[field]?.[0];
         if (!message) continue;
 

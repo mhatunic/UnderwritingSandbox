@@ -23,7 +23,8 @@ public sealed class CreateQuoteHandler(
         if (report.OverallStatus == ControlStatus.Failed)
             return new CreateQuoteResult.BlockedByControls();
 
-        var quote = new Quote(submission.Id, request.Premium!.Value, request.Limit!.Value, request.Deductible!.Value);
+        var quote = new Quote(submission.Id, request.Premium!.Value, request.Limit!.Value, request.Deductible!.Value,
+            request.IsRenewal, request.ExpiringPremium);
         await quotes.AddAsync(quote, cancellationToken);
 
         await events.PublishAsync(new QuoteCreated(quote.Id, quote.SubmissionId), cancellationToken);

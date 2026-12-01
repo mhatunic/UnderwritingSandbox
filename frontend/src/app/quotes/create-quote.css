@@ -37,6 +37,18 @@ fieldset {
   box-sizing: border-box;
 }
 
+.quote-renewal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.quote-renewal input {
+  width: auto;
+  margin: 0;
+}
+
 .quote-field input[aria-invalid='true'] {
   border-color: #c64a4a;
 }

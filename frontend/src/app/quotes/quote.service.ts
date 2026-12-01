@@ -6,6 +6,8 @@ export interface CreateQuoteRequest {
   premium: number | null;
   limit: number | null;
   deductible: number | null;
+  isRenewal: boolean;
+  expiringPremium: number | null;
 }
 
 export interface QuoteOption {
@@ -18,6 +20,9 @@ export interface QuoteOption {
 export interface Quote {
   id: number;
   submissionId: number;
+  isRenewal: boolean;
+  expiringPremium: number | null;
+  rateChangePercent: number | null;
   options: QuoteOption[];
 }
 

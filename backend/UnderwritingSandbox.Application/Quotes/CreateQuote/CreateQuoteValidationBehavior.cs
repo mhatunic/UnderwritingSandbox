@@ -16,6 +16,10 @@ public sealed class CreateQuoteValidationBehavior : IPipelineBehavior<CreateQuot
         ValidateAmount(errors, "premium", "Premium", request.Premium);
         ValidateAmount(errors, "limit", "Limit", request.Limit, mustBePositive: true);
         ValidateAmount(errors, "deductible", "Deductible", request.Deductible);
+        if (request.IsRenewal)
+            ValidateAmount(errors, "expiringPremium", "Expiring premium", request.ExpiringPremium, mustBePositive: true);
+        else if (request.ExpiringPremium is not null)
+            errors["expiringPremium"] = ["Expiring premium se unosi samo za renewal."];
 
         return errors.Count == 0
             ? next()

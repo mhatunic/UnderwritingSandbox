@@ -12,6 +12,9 @@ public sealed class QuotePricingTests
         Assert.Equal(8_910m, quote.TechnicalPrice);
         Assert.Equal(9_900m, quote.BenchmarkPrice);
         Assert.Equal(11_000m, Assert.Single(quote.Options).Premium);
+        Assert.False(quote.IsRenewal);
+        Assert.Null(quote.ExpiringPremium);
+        Assert.Null(quote.RateChangePercent);
     }
 
     [Fact]
@@ -30,5 +33,19 @@ public sealed class QuotePricingTests
 
         Assert.Equal(0m, quote.TechnicalPrice);
         Assert.Equal(0m, quote.BenchmarkPrice);
+    }
+
+    [Theory]
+    [InlineData(13_200, 10)]
+    [InlineData(11_400, -5)]
+    [InlineData(12_000, 0)]
+    public void RenewalQuote_CalculatesRateChangeRelativeToExpiringPremium(int offeredPremium, int expectedPercent)
+    {
+        var quote = new Quote(10, offeredPremium, 1_000_000m, 10_000m,
+            isRenewal: true, expiringPremium: 12_000m);
+
+        Assert.True(quote.IsRenewal);
+        Assert.Equal(12_000m, quote.ExpiringPremium);
+        Assert.Equal((decimal)expectedPercent, quote.RateChangePercent);
     }
 }

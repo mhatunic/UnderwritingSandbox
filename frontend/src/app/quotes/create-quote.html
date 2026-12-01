@@ -10,6 +10,10 @@
   <form [formGroup]="form" (ngSubmit)="submit()">
     <fieldset [disabled]="!!reason || saveState.kind === 'saving'"
       [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
+      <label class="quote-renewal" for="quote-renewal">
+        <input id="quote-renewal" type="checkbox" formControlName="isRenewal" />
+        Obnova postojeće police (renewal)
+      </label>
       <div class="quote-fields">
         @let premiumError = fieldMessage('premium');
         <div class="quote-field">
@@ -35,6 +39,17 @@
             [attr.aria-invalid]="!!deductibleError" />
           <small id="quote-deductible-message" aria-live="polite">{{ deductibleError }}</small>
         </div>
+
+        @if (form.controls.isRenewal.value) {
+          @let expiringPremiumError = fieldMessage('expiringPremium');
+          <div class="quote-field">
+            <label for="quote-expiring-premium">Expiring premium</label>
+            <input id="quote-expiring-premium" type="number" min="0.01" step="0.01"
+              formControlName="expiringPremium" aria-required="true"
+              aria-describedby="quote-expiring-premium-message" [attr.aria-invalid]="!!expiringPremiumError" />
+            <small id="quote-expiring-premium-message" aria-live="polite">{{ expiringPremiumError }}</small>
+          </div>
+        }
       </div>
 
       <button type="submit">{{ saveState.kind === 'saving' ? 'Čuvam…' : 'Create Quote' }}</button>
@@ -54,6 +69,10 @@
           <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
           <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
           <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
+          @if (saveState.quote.isRenewal) {
+            <div><dt>Expiring premium</dt><dd>{{ saveState.quote.expiringPremium | number:'1.2-2' }}</dd></div>
+            <div><dt>Rate change</dt><dd>{{ saveState.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
+          }
         </dl>
       }
     </div>

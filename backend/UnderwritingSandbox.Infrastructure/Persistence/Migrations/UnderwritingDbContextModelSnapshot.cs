@@ -87,6 +87,17 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal?>("ExpiringPremium")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool?>("IsRenewal")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("RateChangePercent")
+                        .HasPrecision(22, 2)
+                        .HasColumnType("numeric(22,2)");
+
                     b.Property<int>("SubmissionId")
                         .HasColumnType("integer");
 
