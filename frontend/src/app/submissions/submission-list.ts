@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Submission } from './submission';
 import { SubmissionService } from './submission.service';
@@ -13,11 +13,12 @@ type SubmissionState =
   selector: 'app-submission-list',
   imports: [RouterLink],
   templateUrl: './submission-list.html',
-  styleUrl: '../app.css',
+  styleUrls: ['../app.css', './submission-list.css'],
 })
 export class SubmissionListPage implements OnInit {
   private readonly service = inject(SubmissionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly createdId = Number(this.route.snapshot.queryParamMap.get('created'));
   protected readonly submissionState = signal<SubmissionState>({ kind: 'loading' });
@@ -31,5 +32,9 @@ export class SubmissionListPage implements OnInit {
       next: submissions => this.submissionState.set({ kind: 'success', submissions }),
       error: () => this.submissionState.set({ kind: 'error' }),
     });
+  }
+
+  protected openDetails(id: number): void {
+    void this.router.navigate(['/submissions', id]);
   }
 }

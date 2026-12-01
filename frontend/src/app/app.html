@@ -1,22 +1,33 @@
-<main>
-  <h1>{{ title }}</h1>
-  <section class="api-status" aria-live="polite">
-    <h2>API status</h2>
-    @let healthState = health();
-    @if (healthState.kind === 'loading') {
-      <p>Provjeravam vezu s API-jem…</p>
-    } @else if (healthState.kind === 'success') {
-      <p>Status: <span class="status-badge">{{ healthState.response.status }}</span></p>
-      <p>Service: {{ healthState.response.service }}</p>
-    } @else {
-      <p class="error-message">Nije moguće provjeriti API status. Provjeri da li je backend pokrenut.</p>
-    }
-  </section>
+<div class="app-shell">
+  <aside class="app-sidebar" aria-label="Underwriting Sandbox">
+    <header class="sidebar-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
+      <h1>{{ title }}</h1>
+    </header>
 
-  <nav aria-label="Glavna navigacija">
-    <a routerLink="/submission-list" routerLinkActive="active" ariaCurrentWhenActive="page">Submissions</a>
-    <a routerLink="/new-submission" routerLinkActive="active" ariaCurrentWhenActive="page">New submission</a>
-    <a routerLink="/customer-review" routerLinkActive="active" ariaCurrentWhenActive="page">Customer review</a>
-  </nav>
-  <router-outlet />
-</main>
+    <nav class="sidebar-nav" aria-label="Glavna navigacija">
+      <a routerLink="/submission-list" routerLinkActive="active" ariaCurrentWhenActive="page">Submissions</a>
+      <a routerLink="/new-submission" routerLinkActive="active" ariaCurrentWhenActive="page">New submission</a>
+      <a routerLink="/customer-review" routerLinkActive="active" ariaCurrentWhenActive="page">Customer review</a>
+    </nav>
+
+    @let healthState = health();
+    <div class="sidebar-status" role="status"
+      [class.api-healthy]="healthState.kind === 'success' && healthState.response.status === 'Healthy'"
+      [class.api-error]="healthState.kind === 'error'"
+      [attr.title]="healthState.kind === 'success' ? healthState.response.service : null">
+      <span class="api-dot" aria-hidden="true"></span>
+      @switch (healthState.kind) {
+        @case ('loading') { <span>API · Provjera…</span> }
+        @case ('success') { <span>API · {{ healthState.response.status }}</span> }
+        @case ('error') { <span>API · Nedostupan</span> }
+      }
+    </div>
+  </aside>
+
+  <main class="app-workspace">
+    <router-outlet />
+  </main>
+</div>

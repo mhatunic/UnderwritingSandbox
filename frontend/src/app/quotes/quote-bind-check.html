@@ -1,0 +1,46 @@
+@let checkState = state();
+
+<div class="bind-panel">
+  <div class="bind-header">
+    <div class="bind-title">
+      <h4>Bind provjera</h4>
+      <div aria-live="polite">
+        @if (checkState.kind === 'success') {
+          <ng-container [ngTemplateOutlet]="statusBadge"
+            [ngTemplateOutletContext]="{ $implicit: checkState.report.overallStatus }" />
+        }
+      </div>
+    </div>
+    <button class="bind-action" type="button" (click)="check()" [disabled]="checkState.kind === 'loading'">
+      {{ checkState.kind === 'loading' ? 'Provjeravam Bind…' : 'Provjeri Bind' }}
+    </button>
+  </div>
+
+  <div aria-live="polite">
+    @if (checkState.kind === 'success') {
+      <ul class="bind-checks" role="list">
+        @for (item of checkState.report.checks; track $index) {
+          <li class="bind-check">
+            <div class="bind-check-heading">
+              <strong>{{ item.code }}</strong>
+              <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: item.status }" />
+            </div>
+            <p>{{ item.message }}</p>
+          </li>
+        }
+      </ul>
+    } @else if (checkState.kind === 'error') {
+      <p class="error-message">Bind provjera trenutno nije dostupna.</p>
+    }
+  </div>
+</div>
+
+<ng-template #statusBadge let-status>
+  <span class="control-badge"
+    [class.control-passed]="status === 'Passed'"
+    [class.control-amber]="status === 'Amber'"
+    [class.control-failed]="status === 'Failed'"
+    [class.control-not-applicable]="status === 'NotApplicable'">
+    {{ status === 'NotApplicable' ? 'Not applicable' : status }}
+  </span>
+</ng-template>

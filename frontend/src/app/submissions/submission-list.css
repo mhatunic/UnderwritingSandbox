@@ -1,0 +1,85 @@
+.submission-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+
+.submission-list-header h2 {
+  margin: 0;
+}
+
+.new-submission-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-inline-start: auto;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #2563c9;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.new-submission-link:hover {
+  background: #1e4fa3;
+}
+
+.new-submission-link:focus-visible {
+  outline: 2px solid #2563c9;
+  outline-offset: 2px;
+}
+
+.submission-row {
+  --submission-row-background: #fff;
+  cursor: pointer;
+}
+
+.submission-row:is(:hover, :focus-within) {
+  --submission-row-background: #f0f6ff;
+  background: var(--submission-row-background);
+}
+
+.submission-row.created-row {
+  --submission-row-background: #dcfce7;
+}
+
+.submission-actions {
+  position: sticky;
+  right: 0;
+  padding: 8px 12px;
+  border-left: 1px solid #e8eef5;
+  text-align: right;
+}
+
+td.submission-actions {
+  background: var(--submission-row-background);
+}
+
+.submission-details-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #cfdef2;
+  border-radius: 6px;
+  background: #fff;
+  color: #1e4fa3;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.submission-details-link:hover {
+  border-color: #8eb7ec;
+  background: #eaf2ff;
+}
+
+.submission-details-link:focus-visible {
+  outline: 2px solid #2563c9;
+  outline-offset: 2px;
+}

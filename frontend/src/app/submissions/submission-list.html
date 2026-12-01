@@ -1,6 +1,8 @@
 <section aria-live="polite">
-  <h2>Submissions</h2>
-  <p><a routerLink="/new-submission">New submission</a></p>
+  <header class="submission-list-header">
+    <h2>Submissions</h2>
+    <a class="new-submission-link" routerLink="/new-submission">New submission</a>
+  </header>
   @if (createdSubmissionVisible()) {
     <p class="success-message">Submission #{{ createdId }} je kreiran.</p>
   }
@@ -23,17 +25,25 @@
             <th scope="col">Class of business</th>
             <th scope="col">Status</th>
             <th scope="col">Inception date</th>
+            <th scope="col" class="submission-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
           @for (submission of currentSubmissionState.submissions; track submission.id) {
-            <tr [class.created-row]="submission.id === createdId">
-              <td><a [routerLink]="['/submissions', submission.id]">{{ submission.id }}</a></td>
+            <tr class="submission-row" [class.created-row]="submission.id === createdId"
+              (click)="openDetails(submission.id)">
+              <td>{{ submission.id }}</td>
               <td>{{ submission.insuredName }}</td>
               <td>{{ submission.broker }}</td>
               <td>{{ submission.classOfBusiness }}</td>
               <td>{{ submission.status }}</td>
               <td>{{ submission.inceptionDate }}</td>
+              <td class="submission-actions">
+                <a class="submission-details-link" [routerLink]="['/submissions', submission.id]"
+                  [attr.aria-label]="'Details za submission #' + submission.id" (click)="$event.stopPropagation()">
+                  Details <span aria-hidden="true">→</span>
+                </a>
+              </td>
             </tr>
           }
         </tbody>

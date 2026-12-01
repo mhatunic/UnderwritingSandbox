@@ -35,6 +35,7 @@ builder.Services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<
 builder.Services.AddScoped<IPipelineBehavior<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteValidationBehavior>();
 builder.Services.AddScoped<IRequestHandler<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteHandler>();
 builder.Services.AddScoped<IQuoteRepository, EfQuoteRepository>();
+builder.Services.AddScoped<OverrideQuoteRateChangeHandler>();
 builder.Services.AddScoped<QuoteCreatedPublisher>();
 builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
@@ -42,6 +43,7 @@ builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
 builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
 builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
 builder.Services.AddScoped<ISubmissionControl, SanctionsScreeningRule>();
+builder.Services.AddScoped<ISubmissionControl, QuotePricingRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();

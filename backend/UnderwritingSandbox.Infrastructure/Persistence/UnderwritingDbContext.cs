@@ -61,6 +61,14 @@ public sealed class UnderwritingDbContext : DbContext
             entity.ToTable("Quotes");
             entity.HasKey(quote => quote.Id);
             entity.Property(quote => quote.Id).ValueGeneratedOnAdd();
+            entity.Property(quote => quote.TechnicalPrice).HasPrecision(18, 2);
+            entity.Property(quote => quote.BenchmarkPrice).HasPrecision(18, 2);
+            entity.Property(quote => quote.ExpiringPremium).HasPrecision(18, 2);
+            entity.Property(quote => quote.RateChangePercent).HasPrecision(22, 2);
+            entity.Property(quote => quote.RateChangeOverridePercent).HasPrecision(22, 2).IsConcurrencyToken();
+            entity.Property(quote => quote.RateChangeOverrideComment)
+                .HasMaxLength(Quote.RateChangeOverrideCommentMaxLength).IsConcurrencyToken();
+            entity.Ignore(quote => quote.EffectiveRateChangePercent);
             entity.HasOne<Submission>().WithMany().HasForeignKey(quote => quote.SubmissionId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(quote => quote.Options).WithOne().HasForeignKey(option => option.QuoteId)

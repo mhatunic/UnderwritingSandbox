@@ -83,8 +83,37 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BenchmarkPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ExpiringPremium")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool?>("IsRenewal")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RateChangeOverrideComment")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("RateChangeOverridePercent")
+                        .IsConcurrencyToken()
+                        .HasPrecision(22, 2)
+                        .HasColumnType("numeric(22,2)");
+
+                    b.Property<decimal?>("RateChangePercent")
+                        .HasPrecision(22, 2)
+                        .HasColumnType("numeric(22,2)");
+
                     b.Property<int>("SubmissionId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("TechnicalPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
 
