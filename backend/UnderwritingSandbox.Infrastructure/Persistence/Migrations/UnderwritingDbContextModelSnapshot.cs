@@ -75,6 +75,49 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.AuthorityReferral", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("ApprovedLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ApproverId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("QuoteOptionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("RequestedLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("UnderwriterId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuoteOptionId", "UnderwriterId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AuthorityReferrals_Pending")
+                        .HasFilter("\"ApprovedAt\" IS NULL");
+
+                    b.ToTable("AuthorityReferrals", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>
                 {
                     b.Property<int>("Id")
@@ -301,6 +344,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Broker");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.AuthorityReferral", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Quotes.QuoteOption", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteOptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>

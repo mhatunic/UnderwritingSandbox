@@ -19,9 +19,14 @@ export class SubmissionService {
     return this.http.get<Submission>(`/api/submissions/${id}`);
   }
 
-  getControls(id: number, stage: ControlStage = 'Quote', quoteId?: number): Observable<SubmissionControls> {
+  getControls(id: number, stage: ControlStage = 'Quote', quoteId?: number, quoteOptionId?: number):
+    Observable<SubmissionControls> {
+    const params: Record<string, string | number> = { stage };
+    if (quoteId !== undefined) params['quoteId'] = quoteId;
+    if (quoteOptionId !== undefined) params['quoteOptionId'] = quoteOptionId;
+
     return this.http.get<SubmissionControls>(`/api/submissions/${id}/controls`, {
-      params: quoteId === undefined ? { stage } : { stage, quoteId },
+      params,
     });
   }
 

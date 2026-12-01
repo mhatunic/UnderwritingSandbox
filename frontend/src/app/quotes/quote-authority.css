@@ -1,0 +1,36 @@
+:host {
+  display: block;
+  margin-top: 16px;
+}
+
+.authority-panel {
+  padding: 12px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.authority-heading,
+.referral-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.authority-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.authority-heading h4 {
+  margin: 0;
+  color: #243b53;
+}
+
+.authority-heading .control-badge {
+  font-size: 0.85rem;
+}
+
+.referral-actions {
+  align-items: center;
+}

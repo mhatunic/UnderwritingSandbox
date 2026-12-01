@@ -3,6 +3,7 @@ import { SubmissionListPage } from './submissions/submission-list';
 import { CreateSubmissionPage } from './submissions/create-submission';
 import { SubmissionDetailPage } from './submissions/submission-detail';
 import { CustomerReviewPage } from './customers/customer-review';
+import { DemoReferrals } from './quotes/demo-referrals';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'submission-list', pathMatch: 'full' },
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: 'new-submission', component: CreateSubmissionPage },
   { path: 'submissions/:id', component: SubmissionDetailPage },
   { path: 'customer-review', component: CustomerReviewPage },
+  { path: 'demo-referrals', component: DemoReferrals },
   { path: '**', redirectTo: 'submission-list' },
 ];

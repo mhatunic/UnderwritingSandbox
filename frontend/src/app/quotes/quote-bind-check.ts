@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { SubmissionControls } from '../submissions/submission-controls';
 import { SubmissionService } from '../submissions/submission.service';
@@ -15,23 +16,34 @@ type BindCheckState =
   templateUrl: './quote-bind-check.html',
   styleUrls: ['../app.css', './quote-bind-check.css'],
 })
-export class QuoteBindCheck {
+export class QuoteBindCheck implements OnInit {
   private readonly submissions = inject(SubmissionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly checkRequested = new Subject<void>();
 
   readonly submissionId = input.required<number>();
   readonly quoteId = input.required<number>();
+  readonly quoteOptionId = input.required<number>();
   protected readonly state = signal<BindCheckState>({ kind: 'idle' });
 
-  protected check(): void {
-    if (this.state().kind === 'loading') return;
+  ngOnInit(): void {
+    this.checkRequested.pipe(
+      switchMap(() => this.submissions.getControls(
+        this.submissionId(), 'Bind', this.quoteId(), this.quoteOptionId(),
+      ).pipe(
+        map((report): BindCheckState => ({ kind: 'success', report })),
+        startWith({ kind: 'loading' } as const),
+        catchError(() => of({ kind: 'error' } as const)),
+      )),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(state => this.state.set(state));
+  }
 
-    this.state.set({ kind: 'loading' });
-    this.submissions.getControls(this.submissionId(), 'Bind', this.quoteId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (report) => this.state.set({ kind: 'success', report }),
-        error: () => this.state.set({ kind: 'error' }),
-      });
+  protected check(): void {
+    this.checkRequested.next();
+  }
+
+  refreshIfChecked(): void {
+    if (this.state().kind !== 'idle') this.checkRequested.next();
   }
 }

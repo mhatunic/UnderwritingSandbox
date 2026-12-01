@@ -36,6 +36,43 @@ export interface OverrideRateChangeRequest {
   comment: string;
 }
 
+export interface AuthorityReferral {
+  id: number;
+  quoteOptionId: number;
+  underwriterId: string;
+  requestedLimit: number;
+  approverId: string | null;
+  approvedLimit: number | null;
+  approvedAt: string | null;
+}
+
+export interface AuthorityReferralResponse {
+  referral: AuthorityReferral | null;
+}
+
+export interface QuoteOptionKey {
+  submissionId: number;
+  quoteId: number;
+  optionId: number;
+}
+
+export interface PendingAuthorityReferral {
+  id: number;
+  submissionId: number;
+  quoteId: number;
+  quoteOptionId: number;
+  insuredName: string;
+  underwriterId: string;
+  requestedLimit: number;
+  currentLimit: number;
+  requestedAt: string;
+}
+
+export interface DemoAuthorityReferralQueue {
+  approverId: string;
+  referrals: PendingAuthorityReferral[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class QuoteService {
   private readonly http = inject(HttpClient);
@@ -48,5 +85,28 @@ export class QuoteService {
     return this.http.put<Quote>(
       `/api/submissions/${submissionId}/quotes/${quoteId}/rate-change-override`, request,
     );
+  }
+
+  getAuthorityReferral(option: QuoteOptionKey): Observable<AuthorityReferralResponse> {
+    return this.http.get<AuthorityReferralResponse>(this.referralsUrl(option));
+  }
+
+  getPendingAuthorityReferrals(): Observable<DemoAuthorityReferralQueue> {
+    return this.http.get<DemoAuthorityReferralQueue>('/api/submissions/authority-referrals');
+  }
+
+  referOption(option: QuoteOptionKey): Observable<AuthorityReferralResponse> {
+    return this.http.post<AuthorityReferralResponse>(this.referralsUrl(option), {});
+  }
+
+  approveReferral(option: QuoteOptionKey, referralId: number, approvedLimit: number):
+    Observable<AuthorityReferralResponse> {
+    return this.http.post<AuthorityReferralResponse>(
+      `${this.referralsUrl(option)}/${referralId}/approval`, { approvedLimit },
+    );
+  }
+
+  private referralsUrl({ submissionId, quoteId, optionId }: QuoteOptionKey): string {
+    return `/api/submissions/${submissionId}/quotes/${quoteId}/options/${optionId}/referrals`;
   }
 }

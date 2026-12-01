@@ -12,6 +12,7 @@ export interface SubmissionControlCheck {
 export interface SubmissionControls {
   submissionId: number;
   quoteId?: number | null;
+  quoteOptionId?: number | null;
   stage: ControlStage;
   overallStatus: ControlStatus;
   checks: SubmissionControlCheck[];

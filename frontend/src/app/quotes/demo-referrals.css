@@ -1,0 +1,37 @@
+.referrals-heading,
+.referral-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.referrals-heading { justify-content: space-between; }
+.referrals-heading :is(h2, h3) { margin: 0; }
+
+.referral-card {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.referral-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+}
+
+.referral-facts dt { color: #52667a; font-size: 0.8rem; }
+.referral-facts dd { margin: 3px 0 0; font-weight: 700; }
+
+.approval-form {
+  max-width: 26rem;
+  margin-top: 16px;
+}
+
+.approval-form input { margin: 6px 0; }
+.approval-form .referral-buttons { margin-top: 8px; }
+.secondary { background: #e9f1fd; color: #1e4fa3; }
+.secondary:hover:not(:disabled) { background: #dbe9fc; }
