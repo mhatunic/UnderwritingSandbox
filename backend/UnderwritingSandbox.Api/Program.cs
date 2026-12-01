@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Licensing;
@@ -48,6 +49,10 @@ builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
 builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
+builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, UnderwritingAuthorityOptionsValidator>();
+builder.Services.AddOptions<UnderwritingAuthorityOptions>()
+    .BindConfiguration(UnderwritingAuthorityOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<LicensingOptions>, LicensingOptionsValidator>();
 builder.Services.AddOptions<LicensingOptions>()
     .BindConfiguration(LicensingOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
@@ -93,6 +98,9 @@ app.Services.GetRequiredService<IRiskLocationCountryLookup>();
 
 // Validate the sanctions list before startup work touches the database.
 app.Services.GetRequiredService<ISanctionsList>();
+
+// The seed below runs before the host starts, so validate authority options before accessing the database.
+_ = app.Services.GetRequiredService<IOptions<UnderwritingAuthorityOptions>>().Value;
 
 using (var scope = app.Services.CreateScope())
 {
