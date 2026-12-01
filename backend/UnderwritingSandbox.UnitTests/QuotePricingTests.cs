@@ -48,4 +48,37 @@ public sealed class QuotePricingTests
         Assert.Equal(12_000m, quote.ExpiringPremium);
         Assert.Equal((decimal)expectedPercent, quote.RateChangePercent);
     }
+
+    [Fact]
+    public void RenewalOverride_PreservesCalculatedRateAndUsesOverrideEvenWhenItIsZero()
+    {
+        var quote = new Quote(10, 13_200m, 1_000_000m, 10_000m,
+            isRenewal: true, expiringPremium: 12_000m);
+
+        quote.OverrideRateChange(0m, "  Adjusted for coverage changes.  ");
+
+        Assert.Equal(10m, quote.RateChangePercent);
+        Assert.Equal(0m, quote.RateChangeOverridePercent);
+        Assert.Equal(0m, quote.EffectiveRateChangePercent);
+        Assert.Equal("Adjusted for coverage changes.", quote.RateChangeOverrideComment);
+    }
+
+    [Fact]
+    public void RenewalOverride_RejectsWhitespaceCommentWithoutChangingTheRate()
+    {
+        var quote = new Quote(10, 13_200m, 1_000_000m, 10_000m,
+            isRenewal: true, expiringPremium: 12_000m);
+
+        Assert.Throws<ArgumentException>(() => quote.OverrideRateChange(8m, "   "));
+        Assert.Null(quote.RateChangeOverridePercent);
+        Assert.Equal(10m, quote.EffectiveRateChangePercent);
+    }
+
+    [Fact]
+    public void NewBusinessQuote_CannotOverrideRateChange()
+    {
+        var quote = new Quote(10, 13_200m, 1_000_000m, 10_000m);
+
+        Assert.Throws<InvalidOperationException>(() => quote.OverrideRateChange(8m, "Adjusted."));
+    }
 }

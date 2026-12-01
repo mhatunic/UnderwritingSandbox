@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Infrastructure.Persistence;
@@ -10,5 +11,23 @@ public sealed class EfQuoteRepository(UnderwritingDbContext context) : IQuoteRep
     {
         context.Quotes.Add(quote);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<Quote?> FindForUpdateAsync(int submissionId, int quoteId, CancellationToken cancellationToken) =>
+        context.Quotes.AsTracking()
+            .Include(quote => quote.Options)
+            .SingleOrDefaultAsync(quote => quote.Id == quoteId && quote.SubmissionId == submissionId, cancellationToken);
+
+    public async Task<bool> TrySaveRateChangeOverrideAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
     }
 }

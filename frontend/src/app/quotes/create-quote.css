@@ -49,7 +49,7 @@ fieldset {
   margin: 0;
 }
 
-.quote-field input[aria-invalid='true'] {
+.quote-field :is(input, textarea)[aria-invalid='true'] {
   border-color: #c64a4a;
 }
 
@@ -83,4 +83,30 @@ fieldset {
 .quote-confirmation dt {
   color: #52667a;
   font-size: 0.8rem;
+}
+
+.quote-override-form,
+.quote-confirmation .quote-override-comment {
+  margin-top: 12px;
+}
+
+.quote-confirmation .quote-override-comment {
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.quote-override-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid #b8cce0;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.quote-override-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

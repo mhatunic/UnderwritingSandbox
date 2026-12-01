@@ -94,6 +94,16 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("IsRenewal")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("RateChangeOverrideComment")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("RateChangeOverridePercent")
+                        .IsConcurrencyToken()
+                        .HasPrecision(22, 2)
+                        .HasColumnType("numeric(22,2)");
+
                     b.Property<decimal?>("RateChangePercent")
                         .HasPrecision(22, 2)
                         .HasColumnType("numeric(22,2)");

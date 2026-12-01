@@ -4,13 +4,16 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { CreateQuoteRequest, Quote, QuoteService } from './quote.service';
+import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
 
 type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
   | { kind: 'idle' | 'saving' }
   | { kind: 'success'; quote: Quote }
   | { kind: 'error'; message: string };
+type OverrideState =
+  | { kind: 'closed' | 'saving' }
+  | { kind: 'editing'; error?: string };
 
 @Component({
   selector: 'app-create-quote',
@@ -25,6 +28,15 @@ export class CreateQuote {
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
   protected readonly state = signal<SaveState>({ kind: 'idle' });
+  protected readonly overrideState = signal<OverrideState>({ kind: 'closed' });
+  protected readonly overrideCommentMaxLength = 500;
+  protected readonly overrideForm = new FormGroup({
+    overridePercent: new FormControl<number | null>(null, [Validators.required, Validators.min(-100)]),
+    comment: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(this.overrideCommentMaxLength)],
+    }),
+  });
   protected readonly form = new FormGroup({
     premium: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
     limit: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
@@ -47,12 +59,13 @@ export class CreateQuote {
   }
 
   protected submit(): void {
-    if (this.blockedReason() || this.state().kind === 'saving') return;
+    if (this.blockedReason() || this.state().kind === 'saving' || this.overrideState().kind === 'saving') return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
+    this.overrideState.set({ kind: 'closed' });
     this.state.set({ kind: 'saving' });
     this.quoteService.create(this.submissionId(), this.form.getRawValue())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -63,6 +76,65 @@ export class CreateQuote {
         },
         error: (error: HttpErrorResponse) => this.showSaveError(error),
       });
+  }
+
+  protected startOverride(quote: Quote): void {
+    this.overrideForm.reset({
+      overridePercent: quote.effectiveRateChangePercent,
+      comment: quote.rateChangeOverrideComment ?? '',
+    });
+    this.overrideState.set({ kind: 'editing' });
+  }
+
+  protected cancelOverride(): void {
+    this.overrideState.set({ kind: 'closed' });
+  }
+
+  protected saveOverride(): void {
+    const current = this.state();
+    if (current.kind !== 'success' || this.overrideState().kind !== 'editing') return;
+    if (this.overrideForm.invalid) {
+      this.overrideForm.markAllAsTouched();
+      return;
+    }
+
+    this.overrideState.set({ kind: 'saving' });
+    this.quoteService.overrideRateChange(current.quote.submissionId, current.quote.id, this.overrideForm.getRawValue())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (quote) => {
+          this.state.set({ kind: 'success', quote });
+          this.overrideState.set({ kind: 'closed' });
+        },
+        error: (error: HttpErrorResponse) => {
+          const fieldErrors = error.status === 400
+            ? (error.error as { errors?: Record<string, string[]> } | null)?.errors
+            : undefined;
+          for (const field of ['overridePercent', 'comment'] as const) {
+            const message = fieldErrors?.[field]?.[0];
+            if (message) {
+              const control = this.overrideForm.controls[field];
+              control.setErrors({ server: message });
+              control.markAsTouched();
+            }
+          }
+          this.overrideState.set({
+            kind: 'editing',
+            error: fieldErrors ? 'Provjeri označena polja.'
+              : error.error?.message ?? 'Snimanje rate change overridea nije potvrđeno.',
+          });
+        },
+      });
+  }
+
+  protected overrideFieldMessage(field: keyof OverrideRateChangeRequest): string | null {
+    const control = this.overrideForm.controls[field];
+    if (!control.touched || !control.errors) return null;
+    if (control.hasError('server')) return control.getError('server');
+    if (field === 'overridePercent') {
+      return control.hasError('required') ? 'Unesi procenat.' : 'Procenat mora biti najmanje -100.';
+    }
+    return control.hasError('maxlength') ? 'Komentar može imati najviše 500 znakova.' : 'Unesi razlog za override.';
   }
 
   protected fieldMessage(field: QuoteField): string | null {

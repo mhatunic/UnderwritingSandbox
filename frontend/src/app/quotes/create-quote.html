@@ -1,6 +1,7 @@
 <div class="quote-panel">
   <h3>Create Quote</h3>
   @let saveState = state();
+  @let override = overrideState();
   @let reason = blockedReason();
 
   @if (reason) {
@@ -8,7 +9,7 @@
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()">
-    <fieldset [disabled]="!!reason || saveState.kind === 'saving'"
+    <fieldset [disabled]="!!reason || saveState.kind === 'saving' || override.kind === 'saving'"
       [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
       <label class="quote-renewal" for="quote-renewal">
         <input id="quote-renewal" type="checkbox" formControlName="isRenewal" />
@@ -69,11 +70,55 @@
           <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
           <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
           <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
+          <div><dt>Technical price</dt><dd>{{ (saveState.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
+          <div><dt>Benchmark price</dt><dd>{{ (saveState.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
           @if (saveState.quote.isRenewal) {
             <div><dt>Expiring premium</dt><dd>{{ saveState.quote.expiringPremium | number:'1.2-2' }}</dd></div>
-            <div><dt>Rate change</dt><dd>{{ saveState.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
+            <div><dt>Izračunati rate change</dt><dd>{{ saveState.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
+            @if (saveState.quote.rateChangeOverridePercent !== null) {
+              <div><dt>Primijenjeni rate change</dt><dd>{{ saveState.quote.effectiveRateChangePercent | number:'1.2-2' }}%</dd></div>
+            }
           }
         </dl>
+      }
+
+      @if (saveState.quote.isRenewal && saveState.quote.rateChangePercent !== null) {
+        @if (saveState.quote.rateChangeOverrideComment; as comment) {
+          <p class="quote-override-comment"><strong>Razlog za override:</strong> {{ comment }}</p>
+        }
+
+        @if (override.kind === 'closed') {
+          <button type="button" (click)="startOverride(saveState.quote)">Override rate change</button>
+        } @else {
+          <form class="quote-override-form" [formGroup]="overrideForm" (ngSubmit)="saveOverride()">
+            <fieldset [disabled]="override.kind === 'saving'">
+              <div class="quote-fields">
+                @let percentError = overrideFieldMessage('overridePercent');
+                <div class="quote-field">
+                  <label for="override-percent">Novi rate change (%)</label>
+                  <input id="override-percent" type="number" min="-100" step="0.01" formControlName="overridePercent"
+                    aria-required="true" aria-describedby="override-percent-message" [attr.aria-invalid]="!!percentError" />
+                  <small id="override-percent-message" aria-live="polite">{{ percentError }}</small>
+                </div>
+                @let commentError = overrideFieldMessage('comment');
+                <div class="quote-field">
+                  <label for="override-comment">Razlog za override</label>
+                  <textarea id="override-comment" rows="2" formControlName="comment" [maxlength]="overrideCommentMaxLength"
+                    aria-required="true" aria-describedby="override-comment-message"
+                    [attr.aria-invalid]="!!commentError"></textarea>
+                  <small id="override-comment-message" aria-live="polite">{{ commentError }}</small>
+                </div>
+              </div>
+              <div class="quote-override-actions">
+                <button type="submit">{{ override.kind === 'saving' ? 'Čuvam…' : 'Sačuvaj override' }}</button>
+                <button type="button" (click)="cancelOverride()">Odustani</button>
+              </div>
+            </fieldset>
+            @if (override.kind === 'editing' && override.error) {
+              <p class="error-message" role="alert">{{ override.error }}</p>
+            }
+          </form>
+        }
       }
     </div>
   }

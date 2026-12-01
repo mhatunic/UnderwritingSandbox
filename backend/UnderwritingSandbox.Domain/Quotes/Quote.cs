@@ -2,6 +2,10 @@ namespace UnderwritingSandbox.Domain.Quotes;
 
 public sealed class Quote
 {
+    public const int RateChangeOverrideCommentMaxLength = 500;
+    public const decimal MinimumRateChangePercent = -100m;
+    public const decimal MaximumRateChangePercent = 99_999_999_999_999_999_999.99m;
+
     private readonly List<QuoteOption> _options = [];
 
     public int Id { get; private set; }
@@ -11,6 +15,9 @@ public sealed class Quote
     public bool? IsRenewal { get; private set; }
     public decimal? ExpiringPremium { get; private set; }
     public decimal? RateChangePercent { get; private set; }
+    public decimal? RateChangeOverridePercent { get; private set; }
+    public string? RateChangeOverrideComment { get; private set; }
+    public decimal? EffectiveRateChangePercent => RateChangeOverridePercent ?? RateChangePercent;
     public IReadOnlyList<QuoteOption> Options => _options.AsReadOnly();
 
     private Quote() { }
@@ -40,4 +47,24 @@ public sealed class Quote
             throw new ArgumentException("Expiring premium is only valid for a renewal.", nameof(expiringPremium));
         }
     }
+
+    public void OverrideRateChange(decimal rateChangePercent, string comment)
+    {
+        if (IsRenewal != true || RateChangePercent is null)
+            throw new InvalidOperationException("Rate change can only be overridden for a priced renewal.");
+
+        if (!IsValidRateChangeOverride(rateChangePercent))
+            throw new ArgumentOutOfRangeException(nameof(rateChangePercent));
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(comment);
+        var trimmedComment = comment.Trim();
+        if (trimmedComment.Length > RateChangeOverrideCommentMaxLength)
+            throw new ArgumentOutOfRangeException(nameof(comment));
+
+        RateChangeOverridePercent = rateChangePercent;
+        RateChangeOverrideComment = trimmedComment;
+    }
+
+    public static bool IsValidRateChangeOverride(decimal value) =>
+        value is >= MinimumRateChangePercent and <= MaximumRateChangePercent && decimal.Round(value, 2) == value;
 }
