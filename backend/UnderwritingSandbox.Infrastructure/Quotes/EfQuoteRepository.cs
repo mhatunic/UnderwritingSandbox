@@ -20,6 +20,7 @@ public sealed class EfQuoteRepository(UnderwritingDbContext context) : IQuoteRep
 
     public Task<Quote?> FindAsync(int submissionId, int quoteId, CancellationToken cancellationToken) =>
         context.Quotes.AsNoTracking()
+            .Include(quote => quote.Options)
             .SingleOrDefaultAsync(quote => quote.Id == quoteId && quote.SubmissionId == submissionId, cancellationToken);
 
     public async Task<bool> TrySaveRateChangeOverrideAsync(CancellationToken cancellationToken)

@@ -45,6 +45,7 @@ builder.Services.AddScoped<ISubmissionControl, LicensingRule>();
 builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
 builder.Services.AddScoped<ISubmissionControl, SanctionsScreeningRule>();
 builder.Services.AddScoped<ISubmissionControl, QuotePricingRule>();
+builder.Services.AddScoped<ISubmissionControl, UnderwritingAuthorityRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
@@ -53,6 +54,7 @@ builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, Un
 builder.Services.AddOptions<UnderwritingAuthorityOptions>()
     .BindConfiguration(UnderwritingAuthorityOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .ValidateOnStart();
+builder.Services.AddSingleton<IUnderwriterAuthorityLimitProvider, ConfiguredUnderwriterAuthorityLimitProvider>();
 builder.Services.AddSingleton<IValidateOptions<LicensingOptions>, LicensingOptionsValidator>();
 builder.Services.AddOptions<LicensingOptions>()
     .BindConfiguration(LicensingOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)

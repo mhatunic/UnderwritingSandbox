@@ -25,8 +25,8 @@ internal static class SubmissionEndpoints
         });
 
         app.MapGet("/submissions/{id:int}/controls", async Task<IResult> (
-            int id, string? stage, int? quoteId, ISubmissionRepository store, IQuoteRepository quotes, ControlsEngine engine,
-            CancellationToken cancellationToken) =>
+            int id, string? stage, int? quoteId, int? quoteOptionId, ISubmissionRepository store, IQuoteRepository quotes,
+            ControlsEngine engine, CancellationToken cancellationToken) =>
         {
             var controlStage = stage?.Trim().ToUpperInvariant() switch
             {
@@ -42,10 +42,16 @@ internal static class SubmissionEndpoints
                     ["stage"] = ["Stage mora biti Quote, Bind ili NBI."]
                 });
 
-            if (quoteId is not null && (controlStage != ControlStage.Bind || quoteId <= 0))
+            if (quoteId is not null && (controlStage is not (ControlStage.Quote or ControlStage.Bind) || quoteId <= 0))
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["quoteId"] = ["Važeći quote ID možeš navesti samo uz stage=Bind."]
+                    ["quoteId"] = ["Važeći quote ID možeš navesti uz stage=Quote ili stage=Bind."]
+                });
+
+            if (quoteOptionId is not null && (quoteId is null || quoteOptionId <= 0))
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["quoteOptionId"] = ["Važeći quote option ID mora biti naveden zajedno s quoteId."]
                 });
 
             var submission = await store.FindAsync(id);
@@ -58,13 +64,21 @@ internal static class SubmissionEndpoints
             if (quoteId is not null && quote is null)
                 return Results.NotFound(new { message = "Quote nije pronađen za ovaj submission." });
 
+            var options = quote?.Options;
+            var option = quoteOptionId is int selectedOptionId
+                ? options?.SingleOrDefault(candidate => candidate.Id == selectedOptionId)
+                : options is { Count: 1 } ? options[0] : null;
+            if (quoteOptionId is not null && option is null)
+                return Results.NotFound(new { message = "Opcija nije pronađena za ovaj quote." });
+
             var report = await engine.EvaluateAsync(
-                new ControlContext(submission, brokerCheckRegion, controlStage.Value, quote), cancellationToken);
+                new ControlContext(submission, brokerCheckRegion, controlStage.Value, quote, option), cancellationToken);
 
             return Results.Ok(new
             {
                 submissionId = id,
                 quoteId = quote?.Id,
+                quoteOptionId = option?.Id,
                 stage = controlStage == ControlStage.Nbi ? "NBI" : controlStage.Value.ToString(),
                 overallStatus = report.OverallStatus.ToString(),
                 checks = report.Checks.Select(check => new
