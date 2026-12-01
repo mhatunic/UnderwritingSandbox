@@ -36,4 +36,15 @@ public sealed class UnderwritingAuthorityControlTests
 
         Assert.Equal(ControlStatus.NotApplicable, result.Status);
     }
+
+    [Theory]
+    [InlineData(7_000_000, ControlStatus.Passed)]
+    [InlineData(7_500_000, ControlStatus.Passed)]
+    [InlineData(7_500_001, ControlStatus.Failed)]
+    public void Evaluate_AtBindAppliesApprovalUpToItsCeiling(int quoteLimit, ControlStatus expected)
+    {
+        var result = UnderwritingAuthorityControl.Evaluate(ControlStage.Bind, quoteLimit, 5_000_000m, 7_500_000m);
+
+        Assert.Equal(expected, result.Status);
+    }
 }

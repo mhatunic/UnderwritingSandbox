@@ -5,6 +5,7 @@ internal sealed class UnderwritingAuthorityOptions
     public const string SectionName = "UnderwritingAuthority";
 
     public string? DemoUnderwriterId { get; init; }
+    public string? DemoApproverId { get; init; }
     public List<UnderwriterAuthorityOptions> Underwriters { get; init; } = [];
 }
 

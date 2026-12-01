@@ -54,7 +54,9 @@ builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, Un
 builder.Services.AddOptions<UnderwritingAuthorityOptions>()
     .BindConfiguration(UnderwritingAuthorityOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .ValidateOnStart();
-builder.Services.AddSingleton<IUnderwriterAuthorityLimitProvider, ConfiguredUnderwriterAuthorityLimitProvider>();
+builder.Services.AddSingleton<IUnderwriterAuthorityProvider, ConfiguredUnderwriterAuthorityProvider>();
+builder.Services.AddScoped<IAuthorityReferralStore, EfAuthorityReferralStore>();
+builder.Services.AddScoped<AuthorityReferralHandler>();
 builder.Services.AddSingleton<IValidateOptions<LicensingOptions>, LicensingOptionsValidator>();
 builder.Services.AddOptions<LicensingOptions>()
     .BindConfiguration(LicensingOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
@@ -124,5 +126,6 @@ app.MapLicensingEndpoints();
 app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 app.MapQuoteEndpoints(brokerCheckRegion);
+app.MapAuthorityReferralEndpoints();
 
 app.Run();

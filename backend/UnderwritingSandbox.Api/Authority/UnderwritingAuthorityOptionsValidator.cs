@@ -31,6 +31,9 @@ internal sealed class UnderwritingAuthorityOptionsValidator : IValidateOptions<U
         if (string.IsNullOrWhiteSpace(options.DemoUnderwriterId) || !ids.Contains(options.DemoUnderwriterId.Trim()))
             failures.Add($"{section}:DemoUnderwriterId must refer to a configured underwriter.");
 
+        if (string.IsNullOrWhiteSpace(options.DemoApproverId) || !ids.Contains(options.DemoApproverId.Trim()))
+            failures.Add($"{section}:DemoApproverId must refer to a configured underwriter.");
+
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 }
