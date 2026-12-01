@@ -61,6 +61,8 @@ public sealed class UnderwritingDbContext : DbContext
             entity.ToTable("Quotes");
             entity.HasKey(quote => quote.Id);
             entity.Property(quote => quote.Id).ValueGeneratedOnAdd();
+            entity.Property(quote => quote.TechnicalPrice).HasPrecision(18, 2);
+            entity.Property(quote => quote.BenchmarkPrice).HasPrecision(18, 2);
             entity.HasOne<Submission>().WithMany().HasForeignKey(quote => quote.SubmissionId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(quote => quote.Options).WithOne().HasForeignKey(option => option.QuoteId)

@@ -6,6 +6,8 @@ public sealed class Quote
 
     public int Id { get; private set; }
     public int SubmissionId { get; private set; }
+    public decimal? TechnicalPrice { get; private set; }
+    public decimal? BenchmarkPrice { get; private set; }
     public IReadOnlyList<QuoteOption> Options => _options.AsReadOnly();
 
     private Quote() { }
@@ -15,6 +17,8 @@ public sealed class Quote
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(submissionId);
 
         SubmissionId = submissionId;
-        _options.Add(new QuoteOption(premium, limit, deductible));
+        var firstOption = new QuoteOption(premium, limit, deductible);
+        _options.Add(firstOption);
+        (TechnicalPrice, BenchmarkPrice) = QuoteRater.Calculate(firstOption);
     }
 }
