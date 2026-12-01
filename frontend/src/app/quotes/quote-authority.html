@@ -1,0 +1,70 @@
+@let view = state();
+@let pendingAction = action();
+
+<div class="authority-panel">
+  <div class="authority-heading">
+    <h4>Underwriting authority</h4>
+    @if (view.kind === 'ready') {
+      <span class="control-badge"
+        [class.control-passed]="view.check.status === 'Passed'"
+        [class.control-amber]="view.check.status === 'Amber'"
+        [class.control-failed]="view.check.status === 'Failed'">
+        {{ view.check.status }}
+      </span>
+    }
+  </div>
+
+  <div role="status">
+    @if (view.kind === 'loading') {
+      <p>Učitavam authority provjeru…</p>
+    } @else if (view.kind === 'error') {
+      <p class="error-message">Authority provjera trenutno nije dostupna.</p>
+    } @else {
+      <p>{{ view.check.message }}</p>
+      @if (view.referral; as referral) {
+        @if (referral.approvedAt === null) {
+          <p><strong>Referral #{{ referral.id }} · Pending</strong> · Zatraženo {{ referral.requestedLimit | number:'1.2-2' }}</p>
+        } @else {
+          <p><strong>Odobreno do {{ referral.approvedLimit | number:'1.2-2' }}</strong> · {{ referral.approverId }}</p>
+        }
+      }
+    }
+  </div>
+
+  @if (view.kind === 'ready') {
+    @if (canRefer()) {
+      <button type="button" (click)="refer()" [disabled]="pendingAction !== null">
+        {{ pendingAction === 'referring' ? 'Šaljem…' : 'Refer' }}
+      </button>
+    }
+
+    @if (view.referral; as referral) {
+      @if (referral.approvedAt === null) {
+        <form class="approval-row" [formGroup]="approvalForm" (ngSubmit)="approve(referral)">
+          <div class="approval-field">
+            <label for="authority-approval-limit">Maksimalni odobreni limit</label>
+            <input id="authority-approval-limit" type="number" [min]="minimumApprovedLimit()" step="0.01"
+              formControlName="approvedLimit" [readOnly]="pendingAction !== null"
+              aria-describedby="authority-approval-error"
+              [attr.aria-invalid]="approvedLimit.touched && approvedLimit.invalid" />
+            <small id="authority-approval-error">
+              @if (approvedLimit.touched && approvedLimit.invalid) {
+                Unesi iznos od najmanje {{ minimumApprovedLimit() | number:'1.2-2' }}.
+              }
+            </small>
+          </div>
+          <button type="submit" [disabled]="pendingAction !== null">
+            {{ pendingAction === 'approving' ? 'Čuvam…' : 'Approve (demo)' }}
+          </button>
+        </form>
+      }
+    }
+  }
+
+  @if (actionError(); as message) {
+    <p class="error-message" role="alert">{{ message }}</p>
+  }
+  @if (view.kind === 'error' || actionError()) {
+    <button type="button" (click)="reload()" [disabled]="pendingAction !== null">Osvježi provjeru</button>
+  }
+</div>

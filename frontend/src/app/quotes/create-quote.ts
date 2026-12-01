@@ -6,6 +6,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 
 import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
 import { QuoteBindCheck } from './quote-bind-check';
+import { QuoteAuthority } from './quote-authority';
 
 type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
@@ -18,7 +19,7 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck],
+  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteAuthority],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
 })

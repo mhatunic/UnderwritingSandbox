@@ -122,7 +122,12 @@
           </form>
         }
       }
-      <app-quote-bind-check [submissionId]="saveState.quote.submissionId" [quoteId]="saveState.quote.id" />
+      @if (saveState.quote.options[0]; as option) {
+        <app-quote-authority [submissionId]="saveState.quote.submissionId" [quoteId]="saveState.quote.id"
+          [optionId]="option.id" [optionLimit]="option.limit" (approvalSaved)="bindCheck.refreshIfChecked()" />
+        <app-quote-bind-check #bindCheck [submissionId]="saveState.quote.submissionId"
+          [quoteId]="saveState.quote.id" [quoteOptionId]="option.id" />
+      }
     </div>
   }
 </div>

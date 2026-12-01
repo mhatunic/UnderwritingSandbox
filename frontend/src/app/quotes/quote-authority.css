@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  margin-top: 16px;
+}
+
+.authority-panel {
+  padding: 12px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.authority-heading,
+.approval-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.authority-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.authority-heading h4 {
+  margin: 0;
+  color: #243b53;
+}
+
+.authority-heading .control-badge {
+  font-size: 0.85rem;
+}
+
+.approval-row {
+  align-items: end;
+  margin-top: 12px;
+}
+
+.approval-field {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+  gap: 6px;
+}
+
+.approval-field small:empty {
+  display: none;
+}
+
+.approval-field input[aria-invalid='true'] {
+  border-color: #c64a4a;
+}
