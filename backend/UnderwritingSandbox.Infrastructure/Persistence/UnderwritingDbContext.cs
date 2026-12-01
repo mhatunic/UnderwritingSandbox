@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
+using UnderwritingSandbox.Domain.Quotes;
 
 namespace UnderwritingSandbox.Infrastructure.Persistence;
 
 public sealed class UnderwritingDbContext : DbContext
 {
     public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
     public DbSet<BrokerRegionApproval> BrokerRegionApprovals => Set<BrokerRegionApproval>();
@@ -54,6 +56,29 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Navigation(s => s.AdditionalParties).HasField("_additionalParties")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
         });
+        modelBuilder.Entity<Quote>(entity =>
+        {
+            entity.ToTable("Quotes");
+            entity.HasKey(quote => quote.Id);
+            entity.Property(quote => quote.Id).ValueGeneratedOnAdd();
+            entity.HasOne<Submission>().WithMany().HasForeignKey(quote => quote.SubmissionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(quote => quote.Options).WithOne().HasForeignKey(option => option.QuoteId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(quote => quote.Options).HasField("_options")
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<QuoteOption>(entity =>
+        {
+            entity.ToTable("QuoteOptions");
+            entity.HasKey(option => option.Id);
+            entity.Property(option => option.Id).ValueGeneratedOnAdd();
+            entity.Property(option => option.Premium).HasPrecision(18, 2);
+            entity.Property(option => option.Limit).HasPrecision(18, 2);
+            entity.Property(option => option.Deductible).HasPrecision(18, 2);
+        });
+
         modelBuilder.Entity<SanctionsFalsePositive>(entity =>
         {
             entity.ToTable("SanctionsFalsePositives");

@@ -1,0 +1,74 @@
+.quote-panel {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.quote-panel h3 {
+  margin: 0 0 14px;
+  color: #243b53;
+  font-size: 1.05rem;
+}
+
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quote-fields,
+.quote-confirmation dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 12px;
+}
+
+.quote-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.quote-field input {
+  box-sizing: border-box;
+}
+
+.quote-field input[aria-invalid='true'] {
+  border-color: #c64a4a;
+}
+
+.quote-field small {
+  min-block-size: 2lh;
+  overflow-wrap: anywhere;
+}
+
+.quote-panel button {
+  margin-top: 8px;
+}
+
+.quote-confirmation {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #c7e5d4;
+  border-radius: 8px;
+  background: #f2fbf6;
+}
+
+.quote-confirmation p,
+.quote-confirmation dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quote-confirmation dl {
+  margin: 10px 0 0;
+}
+
+.quote-confirmation dt {
+  color: #52667a;
+  font-size: 0.8rem;
+}

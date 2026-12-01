@@ -1,0 +1,61 @@
+<div class="quote-panel">
+  <h3>Create Quote</h3>
+  @let saveState = state();
+  @let reason = blockedReason();
+
+  @if (reason) {
+    <p class="error-message" id="quote-blocked-reason">{{ reason }}</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <fieldset [disabled]="!!reason || saveState.kind === 'saving'"
+      [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
+      <div class="quote-fields">
+        @let premiumError = fieldMessage('premium');
+        <div class="quote-field">
+          <label for="quote-premium">Premium</label>
+          <input id="quote-premium" type="number" min="0" step="0.01" formControlName="premium"
+            aria-required="true" aria-describedby="quote-premium-message" [attr.aria-invalid]="!!premiumError" />
+          <small id="quote-premium-message" aria-live="polite">{{ premiumError }}</small>
+        </div>
+
+        @let limitError = fieldMessage('limit');
+        <div class="quote-field">
+          <label for="quote-limit">Limit</label>
+          <input id="quote-limit" type="number" min="0.01" step="0.01" formControlName="limit"
+            aria-required="true" aria-describedby="quote-limit-message" [attr.aria-invalid]="!!limitError" />
+          <small id="quote-limit-message" aria-live="polite">{{ limitError }}</small>
+        </div>
+
+        @let deductibleError = fieldMessage('deductible');
+        <div class="quote-field">
+          <label for="quote-deductible">Deductible</label>
+          <input id="quote-deductible" type="number" min="0" step="0.01" formControlName="deductible"
+            aria-required="true" aria-describedby="quote-deductible-message"
+            [attr.aria-invalid]="!!deductibleError" />
+          <small id="quote-deductible-message" aria-live="polite">{{ deductibleError }}</small>
+        </div>
+      </div>
+
+      <button type="submit">{{ saveState.kind === 'saving' ? 'Čuvam…' : 'Create Quote' }}</button>
+    </fieldset>
+
+    @if (saveState.kind === 'error') {
+      <p class="error-message" role="alert">{{ saveState.message }}</p>
+    }
+  </form>
+
+  @if (saveState.kind === 'success') {
+    <div class="quote-confirmation" role="status">
+      <p class="success-message">Quote #{{ saveState.quote.id }} je sačuvan.</p>
+      @if (saveState.quote.options[0]; as option) {
+        <dl>
+          <div><dt>Prva opcija</dt><dd>#{{ option.id }}</dd></div>
+          <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
+          <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
+          <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
+        </dl>
+      }
+    </div>
+  }
+</div>

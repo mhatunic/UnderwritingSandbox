@@ -1,0 +1,99 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { DecimalPipe } from '@angular/common';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import { CreateQuoteRequest, Quote, QuoteService } from './quote.service';
+
+type QuoteField = keyof CreateQuoteRequest;
+type SaveState =
+  | { kind: 'idle' | 'saving' }
+  | { kind: 'success'; quote: Quote }
+  | { kind: 'error'; message: string };
+
+@Component({
+  selector: 'app-create-quote',
+  imports: [ReactiveFormsModule, DecimalPipe],
+  templateUrl: './create-quote.html',
+  styleUrls: ['../app.css', './create-quote.css'],
+})
+export class CreateQuote {
+  private readonly quoteService = inject(QuoteService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly submissionId = input.required<number>();
+  readonly blockedReason = input.required<string | null>();
+  protected readonly state = signal<SaveState>({ kind: 'idle' });
+  protected readonly form = new FormGroup({
+    premium: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    limit: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    deductible: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+  });
+
+  protected submit(): void {
+    if (this.blockedReason() || this.state().kind === 'saving') return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.state.set({ kind: 'saving' });
+    this.quoteService.create(this.submissionId(), this.form.getRawValue())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (quote) => {
+          this.form.reset();
+          this.state.set({ kind: 'success', quote });
+        },
+        error: (error: HttpErrorResponse) => this.showSaveError(error),
+      });
+  }
+
+  protected fieldMessage(field: QuoteField): string | null {
+    const control = this.form.controls[field];
+    if (!control.touched) return null;
+    if (control.hasError('server')) return control.getError('server');
+    if (control.hasError('required')) return 'Unesi iznos.';
+    if (control.hasError('min')) {
+      return field === 'limit' ? 'Limit mora biti najmanje 0,01.' : 'Iznos ne može biti negativan.';
+    }
+    return null;
+  }
+
+  private showSaveError(error: HttpErrorResponse): void {
+    if (error.status === 409) {
+      this.state.set({
+        kind: 'error',
+        message: error.error?.message ?? 'Kreiranje Quotea je blokirano. Osvježi detalje i pregledaj kontrole.',
+      });
+      return;
+    }
+
+    if (error.status === 400) {
+      const errors = (error.error as { errors?: Record<string, string[]> } | null)?.errors;
+      let hasFieldErrors = false;
+      for (const field of ['premium', 'limit', 'deductible'] as const) {
+        const message = errors?.[field]?.[0];
+        if (!message) continue;
+
+        const control = this.form.controls[field];
+        control.setErrors({ server: message });
+        control.markAsTouched();
+        hasFieldErrors = true;
+      }
+      this.state.set({
+        kind: 'error',
+        message: hasFieldErrors ? 'Provjeri označena polja.' : 'API je odbio podatke za Quote.',
+      });
+      return;
+    }
+
+    this.state.set({
+      kind: 'error',
+      message: error.status === 404
+        ? 'Submission nije pronađen. Osvježi stranicu.'
+        : 'Snimanje Quotea nije potvrđeno. Provjeri vezu s API-jem.',
+    });
+  }
+}
