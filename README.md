@@ -137,6 +137,11 @@ mreži koriste `mongodb://mongodb:27017`. Lokalni sandbox koristi MongoDB
 bez autentifikacije, s host portom ograničenim na loopback adresu.
 Volume `mongodb_data` čuva podatke na `/data/db` unutar containera.
 
+Kad API radi, `curl -i http://127.0.0.1:5181/health/mongodb` provjerava vezu
+iz samog API-ja. Očekivani odgovor je `200 Healthy`. API koristi bazu
+`underwriting_read_model` i kolekciju `quotes` za projekciju. Healthcheck
+izvršava `ping`, pa sam po sebi ne kreira kolekciju.
+
 ## Osnovna provjera
 
 1. Otvori frontend i provjeri da API status kaže `Healthy`.
