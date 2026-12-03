@@ -12,6 +12,8 @@ internal static class QuoteEndpoints
     private sealed record CreateQuoteRequest(decimal? Premium, decimal? Limit, decimal? Deductible,
         bool IsRenewal = false, decimal? ExpiringPremium = null);
 
+    private sealed record AddQuoteOptionRequest(decimal? Premium, decimal? Limit, decimal? Deductible);
+
     private sealed record OverrideRateChangeRequest(decimal? OverridePercent, string? Comment);
 
     public static void MapQuoteEndpoints(this IEndpointRouteBuilder app, string brokerCheckRegion)
@@ -57,6 +59,27 @@ internal static class QuoteEndpoints
             };
         });
 
+        app.MapPost("/submissions/{submissionId:int}/quotes/{quoteId:int}/options", async Task<IResult> (
+            int submissionId, int quoteId, AddQuoteOptionRequest request,
+            AddQuoteOptionHandler handler, CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(submissionId, quoteId,
+                request.Premium, request.Limit, request.Deductible, brokerCheckRegion, cancellationToken);
+
+            return result switch
+            {
+                AddQuoteOptionResult.Added added => Results.Json(ToOptionResponse(added.Option),
+                    statusCode: StatusCodes.Status201Created),
+                AddQuoteOptionResult.Invalid invalid => Results.ValidationProblem(invalid.Errors),
+                AddQuoteOptionResult.NotFound => Results.NotFound(new { message = "Quote nije pronađen za ovaj submission." }),
+                AddQuoteOptionResult.BlockedByControls => Results.Conflict(new
+                {
+                    message = "Opcija nije dodana jer kontrole za Quote imaju rezultat Failed. Osvježi detalje i pregledaj kontrole."
+                }),
+                _ => throw new InvalidOperationException("Unknown quote option result.")
+            };
+        });
+
         app.MapPut("/submissions/{submissionId:int}/quotes/{quoteId:int}/rate-change-override", async Task<IResult> (
             int submissionId, int quoteId, OverrideRateChangeRequest request,
             OverrideQuoteRateChangeHandler handler, CancellationToken cancellationToken) =>
@@ -90,8 +113,11 @@ internal static class QuoteEndpoints
         rateChangeOverridePercent = quote.RateChangeOverridePercent,
         rateChangeOverrideComment = quote.RateChangeOverrideComment,
         effectiveRateChangePercent = quote.EffectiveRateChangePercent,
-        options = quote.Options.Select(option => new { option.Id, option.Premium, option.Limit, option.Deductible }).ToArray()
+        options = quote.Options.OrderBy(option => option.Id).Select(ToOptionResponse).ToArray()
     };
+
+    private static object ToOptionResponse(QuoteOption option) =>
+        new { option.Id, option.Premium, option.Limit, option.Deductible };
 
     private static object ToReadResponse(QuoteReadDocument quote) => new
     {

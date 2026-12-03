@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -8,11 +8,11 @@ import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } fr
 import { QuoteBindCheck } from './quote-bind-check';
 import { QuoteAuthority } from './quote-authority';
 import { QuoteList } from './quote-list';
+import { QuoteStore } from './quote.store';
 
 type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
   | { kind: 'idle' | 'saving' }
-  | { kind: 'success'; quote: Quote; created: boolean }
   | { kind: 'error'; message: string };
 type OverrideState =
   | { kind: 'closed' | 'saving' }
@@ -21,13 +21,14 @@ type OverrideState =
 @Component({
   selector: 'app-create-quote',
   imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteAuthority, QuoteList],
+  providers: [QuoteStore],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
 })
 export class CreateQuote {
   private readonly quoteService = inject(QuoteService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly quoteList = viewChild.required(QuoteList);
+  protected readonly store = inject(QuoteStore);
 
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
@@ -40,6 +41,16 @@ export class CreateQuote {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(this.overrideCommentMaxLength)],
     }),
+  });
+  protected readonly optionFields = [
+    { name: 'premium', label: 'Premium', min: 0 },
+    { name: 'limit', label: 'Limit', min: 0.01 },
+    { name: 'deductible', label: 'Deductible', min: 0 },
+  ] as const;
+  protected readonly optionForm = new FormGroup({
+    premium: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    limit: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    deductible: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
   });
   protected readonly form = new FormGroup({
     premium: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
@@ -76,8 +87,9 @@ export class CreateQuote {
       .subscribe({
         next: (quote) => {
           this.form.reset();
-          this.state.set({ kind: 'success', quote, created: true });
-          this.quoteList().awaitProjection(quote);
+          this.optionForm.reset();
+          this.state.set({ kind: 'idle' });
+          this.store.recordSaved(quote, 'create');
         },
         error: (error: HttpErrorResponse) => this.showSaveError(error),
       });
@@ -86,7 +98,27 @@ export class CreateQuote {
   protected openQuote(quote: Quote): void {
     if (this.state().kind === 'saving' || this.overrideState().kind === 'saving') return;
     this.overrideState.set({ kind: 'closed' });
-    this.state.set({ kind: 'success', quote, created: false });
+    this.state.set({ kind: 'idle' });
+    if (this.store.selected()?.quote.id !== quote.id) this.optionForm.reset();
+    this.store.open(quote);
+  }
+
+  protected addOption(quote: Quote): void {
+    if (this.blockedReason()) return;
+    if (this.optionForm.invalid) {
+      this.optionForm.markAllAsTouched();
+      return;
+    }
+
+    const { premium, limit, deductible } = this.optionForm.getRawValue();
+    if (premium === null || limit === null || deductible === null) return;
+
+    this.store.addOption(quote, { premium, limit, deductible });
+    this.optionForm.reset();
+  }
+
+  protected optionFieldMessage(field: keyof typeof this.optionForm.controls): string | null {
+    return this.amountFieldMessage(this.optionForm.controls[field]);
   }
 
   protected startOverride(quote: Quote): void {
@@ -102,8 +134,8 @@ export class CreateQuote {
   }
 
   protected saveOverride(): void {
-    const current = this.state();
-    if (current.kind !== 'success' || this.overrideState().kind !== 'editing') return;
+    const current = this.store.selected();
+    if (!current || this.overrideState().kind !== 'editing') return;
     if (this.overrideForm.invalid) {
       this.overrideForm.markAllAsTouched();
       return;
@@ -114,8 +146,7 @@ export class CreateQuote {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (quote) => {
-          this.state.set({ kind: 'success', quote, created: current.created });
-          this.quoteList().awaitProjection(quote, true);
+          this.store.recordSaved(quote, 'override');
           this.overrideState.set({ kind: 'closed' });
         },
         error: (error: HttpErrorResponse) => {
@@ -150,7 +181,10 @@ export class CreateQuote {
   }
 
   protected fieldMessage(field: QuoteField): string | null {
-    const control = this.form.controls[field];
+    return this.amountFieldMessage(this.form.controls[field]);
+  }
+
+  private amountFieldMessage(control: FormControl<number | null>): string | null {
     if (!control.touched) return null;
     if (control.hasError('server')) return control.getError('server');
     if (control.hasError('required')) return 'Unesi iznos.';
