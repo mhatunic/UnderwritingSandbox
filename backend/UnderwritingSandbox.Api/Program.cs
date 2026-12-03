@@ -59,7 +59,12 @@ builder.Services.AddSingleton<MongoQuoteReadModel>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<OverrideQuoteRateChangeHandler>();
-builder.Services.AddScoped<QuoteCreatedPublisher>();
+builder.Services.AddScoped<QuoteEventPublisher>();
+builder.Services.AddScoped<EfQuoteProjectionSource>();
+builder.Services.AddSingleton<QuoteProjectionQueue>();
+builder.Services.AddSingleton<IQuoteCreatedHandler>(services => services.GetRequiredService<QuoteProjectionQueue>());
+builder.Services.AddSingleton<IQuoteUpdatedHandler>(services => services.GetRequiredService<QuoteProjectionQueue>());
+builder.Services.AddHostedService<QuoteProjectionWorker>();
 builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();

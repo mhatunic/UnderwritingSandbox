@@ -142,6 +142,21 @@ iz samog API-ja. Očekivani odgovor je `200 Healthy`. API koristi bazu
 `underwriting_read_model` i kolekciju `quotes` za projekciju. Healthcheck
 izvršava `ping`, pa sam po sebi ne kreira kolekciju.
 
+Pri pokretanju API-ja background worker osvježi dokumente za postojeće quoteove
+iz PostgreSQL-a. Nakon uspješnog kreiranja quotea ili spremanja rate change
+overridea, worker ponovo pročita taj quote i ažurira njegov dokument.
+Za pregled jednog dijela projekcije koristi:
+
+```bash
+docker compose exec mongodb mongosh underwriting_read_model --quiet \
+  --eval 'db.quotes.find({}, { _id: 1, submissionId: 1 }).limit(5).toArray()'
+```
+
+Lista **Quotes** na Submission details koristi
+`GET /api/submissions/{submissionId}/quotes`, koji čita samo MongoDB.
+Ako je upis potvrđen, a projekcija još nije stigla do liste, Angular prikaže
+**Updating…** i ponovi čitanje. Dugme **Osvježi listu** pokreće novu provjeru.
+
 ## Osnovna provjera
 
 1. Otvori frontend i provjeri da API status kaže `Healthy`.

@@ -1,7 +1,9 @@
+using MongoDB.Driver;
 using UnderwritingSandbox.Application.Messaging;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Quotes.CreateQuote;
 using UnderwritingSandbox.Domain.Quotes;
+using UnderwritingSandbox.Infrastructure.Quotes;
 
 namespace UnderwritingSandbox.Api.Quotes;
 
@@ -14,6 +16,24 @@ internal static class QuoteEndpoints
 
     public static void MapQuoteEndpoints(this IEndpointRouteBuilder app, string brokerCheckRegion)
     {
+        app.MapGet("/submissions/{submissionId:int}/quotes", async Task<IResult> (
+            int submissionId, MongoQuoteReadModel readModel, ILogger<MongoQuoteReadModel> logger,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var quotes = await readModel.ListForSubmissionAsync(submissionId, cancellationToken);
+                return Results.Ok(quotes.Select(ToReadResponse).ToArray());
+            }
+            catch (Exception exception) when (
+                !cancellationToken.IsCancellationRequested && exception is MongoException or TimeoutException)
+            {
+                logger.LogWarning(exception, "Could not read the quote list for submission {SubmissionId}.", submissionId);
+                return Results.Problem("Lista quoteova trenutno nije dostupna.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+        });
+
         app.MapPost("/submissions/{submissionId:int}/quotes", async Task<IResult> (
             int submissionId, CreateQuoteRequest request,
             Mediator<CreateQuoteCommand, CreateQuoteResult> mediator, CancellationToken cancellationToken) =>
@@ -71,5 +91,23 @@ internal static class QuoteEndpoints
         rateChangeOverrideComment = quote.RateChangeOverrideComment,
         effectiveRateChangePercent = quote.EffectiveRateChangePercent,
         options = quote.Options.Select(option => new { option.Id, option.Premium, option.Limit, option.Deductible }).ToArray()
+    };
+
+    private static object ToReadResponse(QuoteReadDocument quote) => new
+    {
+        id = quote.Id,
+        submissionId = quote.SubmissionId,
+        brokerId = quote.BrokerId,
+        brokerName = quote.BrokerName,
+        insuredName = quote.InsuredName,
+        technicalPrice = quote.TechnicalPrice,
+        benchmarkPrice = quote.BenchmarkPrice,
+        isRenewal = quote.IsRenewal,
+        expiringPremium = quote.ExpiringPremium,
+        rateChangePercent = quote.RateChangePercent,
+        rateChangeOverridePercent = quote.RateChangeOverridePercent,
+        rateChangeOverrideComment = quote.RateChangeOverrideComment,
+        effectiveRateChangePercent = quote.RateChangeOverridePercent ?? quote.RateChangePercent,
+        options = quote.Options.Select(option => new { id = option.OptionId, option.Premium, option.Limit, option.Deductible }).ToArray()
     };
 }

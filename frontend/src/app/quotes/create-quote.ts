@@ -1,17 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
 import { QuoteBindCheck } from './quote-bind-check';
 import { QuoteAuthority } from './quote-authority';
+import { QuoteList } from './quote-list';
 
 type QuoteField = Exclude<keyof CreateQuoteRequest, 'isRenewal'>;
 type SaveState =
   | { kind: 'idle' | 'saving' }
-  | { kind: 'success'; quote: Quote }
+  | { kind: 'success'; quote: Quote; created: boolean }
   | { kind: 'error'; message: string };
 type OverrideState =
   | { kind: 'closed' | 'saving' }
@@ -19,13 +20,14 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteAuthority],
+  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteAuthority, QuoteList],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
 })
 export class CreateQuote {
   private readonly quoteService = inject(QuoteService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly quoteList = viewChild.required(QuoteList);
 
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
@@ -74,10 +76,17 @@ export class CreateQuote {
       .subscribe({
         next: (quote) => {
           this.form.reset();
-          this.state.set({ kind: 'success', quote });
+          this.state.set({ kind: 'success', quote, created: true });
+          this.quoteList().awaitProjection(quote);
         },
         error: (error: HttpErrorResponse) => this.showSaveError(error),
       });
+  }
+
+  protected openQuote(quote: Quote): void {
+    if (this.state().kind === 'saving' || this.overrideState().kind === 'saving') return;
+    this.overrideState.set({ kind: 'closed' });
+    this.state.set({ kind: 'success', quote, created: false });
   }
 
   protected startOverride(quote: Quote): void {
@@ -105,7 +114,8 @@ export class CreateQuote {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (quote) => {
-          this.state.set({ kind: 'success', quote });
+          this.state.set({ kind: 'success', quote, created: current.created });
+          this.quoteList().awaitProjection(quote, true);
           this.overrideState.set({ kind: 'closed' });
         },
         error: (error: HttpErrorResponse) => {
