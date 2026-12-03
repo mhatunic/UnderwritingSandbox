@@ -61,10 +61,13 @@
     }
   </form>
 
+  <app-quote-list [submissionId]="submissionId()" (opened)="openQuote($event)" />
+
   @if (saveState.kind === 'success') {
+    @for (selectedQuote of [saveState.quote]; track selectedQuote.id) {
     <div class="quote-confirmation">
-      <p class="quote-confirmation-status success-message" role="status">
-        Quote #{{ saveState.quote.id }} je sačuvan.
+      <p class="quote-confirmation-status" [class.success-message]="saveState.created" role="status">
+        Quote #{{ saveState.quote.id }}{{ saveState.created ? ' je sačuvan.' : '' }}
       </p>
       @if (saveState.quote.options[0]; as option) {
         <dl class="quote-summary">
@@ -129,5 +132,6 @@
           [quoteId]="saveState.quote.id" [quoteOptionId]="option.id" />
       }
     </div>
+    }
   }
 </div>

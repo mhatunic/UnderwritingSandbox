@@ -11,7 +11,7 @@ public abstract record OverrideQuoteRateChangeResult
     public sealed record Conflict : OverrideQuoteRateChangeResult;
 }
 
-public sealed class OverrideQuoteRateChangeHandler(IQuoteRepository quotes)
+public sealed class OverrideQuoteRateChangeHandler(IQuoteRepository quotes, QuoteEventPublisher events)
 {
     public async Task<OverrideQuoteRateChangeResult> HandleAsync(int submissionId, int quoteId,
         decimal? overridePercent, string? comment, CancellationToken cancellationToken)
@@ -39,8 +39,10 @@ public sealed class OverrideQuoteRateChangeHandler(IQuoteRepository quotes)
             return new OverrideQuoteRateChangeResult.NotApplicable();
 
         quote.OverrideRateChange(overridePercent!.Value, trimmedComment!);
-        return await quotes.TrySaveRateChangeOverrideAsync(cancellationToken)
-            ? new OverrideQuoteRateChangeResult.Saved(quote)
-            : new OverrideQuoteRateChangeResult.Conflict();
+        if (!await quotes.TrySaveRateChangeOverrideAsync(cancellationToken))
+            return new OverrideQuoteRateChangeResult.Conflict();
+
+        await events.PublishAsync(new QuoteUpdated(quote.Id, quote.SubmissionId), cancellationToken);
+        return new OverrideQuoteRateChangeResult.Saved(quote);
     }
 }

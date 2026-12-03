@@ -10,7 +10,7 @@ public sealed class CreateQuoteHandler(
     ISubmissionRepository submissions,
     IQuoteRepository quotes,
     ControlsEngine controls,
-    QuoteCreatedPublisher events) : IRequestHandler<CreateQuoteCommand, CreateQuoteResult>
+    QuoteEventPublisher events) : IRequestHandler<CreateQuoteCommand, CreateQuoteResult>
 {
     public async Task<CreateQuoteResult> HandleAsync(CreateQuoteCommand request, CancellationToken cancellationToken)
     {

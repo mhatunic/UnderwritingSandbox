@@ -6,7 +6,7 @@ Razvojni projekat za učenje underwriting procesa i software engineeringa. Trenu
 
 - Git za kloniranje repozitorija.
 - Docker Desktop s pokrenutim Docker engineom i Docker Composeom.
-- Slobodni lokalni portovi `4200`, `5181` i `5432`.
+- Slobodni lokalni portovi `4200`, `5181`, `5432` i `27017`.
 - Internet veza pri prvom preuzimanju Docker imageova i dependencyja.
 
 Provjeri da Docker radi:
@@ -42,7 +42,7 @@ Pokreni aplikaciju:
 docker compose up --build
 ```
 
-Compose izgradi imageove i pokrene API i frontend. Pri prvom pokretanju preuzimanje može potrajati. Logovi ostaju prikazani u terminalu; za zaustavljanje pritisni `Ctrl+C`.
+Compose izgradi imageove aplikacije i pokrene API, frontend, PostgreSQL i MongoDB. Pri prvom pokretanju preuzimanje može potrajati. Logovi ostaju prikazani u terminalu; za zaustavljanje pritisni `Ctrl+C`.
 
 Otvori:
 
@@ -84,13 +84,14 @@ Dok komanda radi, izmjene u `backend` rebuildaju API, a izmjene u `frontend` reb
 
 ## Kako su servisi povezani
 
-`compose.yaml` definiše tri servisa:
+`compose.yaml` definiše četiri servisa:
 
 | Service | Uloga | Lokalna adresa |
 | --- | --- | --- |
 | `api` | ASP.NET Core API; sluša na portu 8080 unutar containera | `localhost:5181` |
 | `frontend` | Nginx poslužuje izgrađenu Angular aplikaciju na portu 80 unutar containera | `localhost:4200` |
 | `postgres` | PostgreSQL 18; baza `underwriting`, korisnik `underwriting` | `localhost:5432` |
+| `mongodb` | MongoDB 8.0 za quote read model | `127.0.0.1:27017` |
 
 Browser šalje `/health` i `/submissions` na frontend adresu. Nginx ih prosljeđuje na `api:8080` preko Compose mreže. `depends_on` pokreće API container prije frontenda, ali ne garantuje da je API spreman za requestove.
 
@@ -120,6 +121,41 @@ postojećeg korisnika u bazi.
 
 API container će pristupati bazi na `postgres:5432`, a lokalni alat na računaru
 koristi `localhost:5432`. Browser komunicira s API-jem, ne direktno s bazom.
+
+## MongoDB u Dockeru
+
+Pokreni samo MongoDB i sačekaj da healthcheck potvrdi spremnost:
+
+```bash
+docker compose up -d --wait mongodb
+docker compose exec mongodb mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'
+```
+
+Očekivani odgovor je `{ ok: 1 }`. Compose koristi `mongosh` iz containera.
+Na računaru se spajaš na `mongodb://127.0.0.1:27017`, a servisi na Compose
+mreži koriste `mongodb://mongodb:27017`. Lokalni sandbox koristi MongoDB
+bez autentifikacije, s host portom ograničenim na loopback adresu.
+Volume `mongodb_data` čuva podatke na `/data/db` unutar containera.
+
+Kad API radi, `curl -i http://127.0.0.1:5181/health/mongodb` provjerava vezu
+iz samog API-ja. Očekivani odgovor je `200 Healthy`. API koristi bazu
+`underwriting_read_model` i kolekciju `quotes` za projekciju. Healthcheck
+izvršava `ping`, pa sam po sebi ne kreira kolekciju.
+
+Pri pokretanju API-ja background worker osvježi dokumente za postojeće quoteove
+iz PostgreSQL-a. Nakon uspješnog kreiranja quotea ili spremanja rate change
+overridea, worker ponovo pročita taj quote i ažurira njegov dokument.
+Za pregled jednog dijela projekcije koristi:
+
+```bash
+docker compose exec mongodb mongosh underwriting_read_model --quiet \
+  --eval 'db.quotes.find({}, { _id: 1, submissionId: 1 }).limit(5).toArray()'
+```
+
+Lista **Quotes** na Submission details koristi
+`GET /api/submissions/{submissionId}/quotes`, koji čita samo MongoDB.
+Ako je upis potvrđen, a projekcija još nije stigla do liste, Angular prikaže
+**Updating…** i ponovi čitanje. Dugme **Osvježi listu** pokreće novu provjeru.
 
 ## Osnovna provjera
 

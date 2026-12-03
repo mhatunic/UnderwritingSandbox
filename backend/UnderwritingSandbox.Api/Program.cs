@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using MongoDB.Driver;
 using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
@@ -36,8 +38,33 @@ builder.Services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<
 builder.Services.AddScoped<IPipelineBehavior<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteValidationBehavior>();
 builder.Services.AddScoped<IRequestHandler<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteHandler>();
 builder.Services.AddScoped<IQuoteRepository, EfQuoteRepository>();
+builder.Services.AddOptions<MongoQuoteReadModelOptions>()
+    .BindConfiguration(MongoQuoteReadModelOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString) && !string.IsNullOrWhiteSpace(options.DatabaseName),
+        "MongoReadModel requires a connection string and database name.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IMongoClient>(services =>
+{
+    var options = services.GetRequiredService<IOptions<MongoQuoteReadModelOptions>>().Value;
+    var settings = MongoClientSettings.FromConnectionString(options.ConnectionString);
+    settings.ServerSelectionTimeout = TimeSpan.FromSeconds(3);
+    return new MongoClient(settings);
+});
+builder.Services.AddSingleton<IMongoDatabase>(services =>
+{
+    var options = services.GetRequiredService<IOptions<MongoQuoteReadModelOptions>>().Value;
+    return services.GetRequiredService<IMongoClient>().GetDatabase(options.DatabaseName);
+});
+builder.Services.AddSingleton<MongoQuoteReadModel>();
+builder.Services.AddHealthChecks()
+    .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<OverrideQuoteRateChangeHandler>();
-builder.Services.AddScoped<QuoteCreatedPublisher>();
+builder.Services.AddScoped<QuoteEventPublisher>();
+builder.Services.AddScoped<EfQuoteProjectionSource>();
+builder.Services.AddSingleton<QuoteProjectionQueue>();
+builder.Services.AddSingleton<IQuoteCreatedHandler>(services => services.GetRequiredService<QuoteProjectionQueue>());
+builder.Services.AddSingleton<IQuoteUpdatedHandler>(services => services.GetRequiredService<QuoteProjectionQueue>());
+builder.Services.AddHostedService<QuoteProjectionWorker>();
 builder.Services.AddScoped<CheckBrokerHandler>();
 builder.Services.AddScoped<ISubmissionControl, BrokerApprovalRule>();
 builder.Services.AddScoped<ISubmissionControl, CustomerValidationRule>();
@@ -119,6 +146,8 @@ app.MapGet("/health", () => Results.Ok(new
     status = "Healthy",
     service = "UnderwritingSandbox.Api"
 }));
+app.MapHealthChecks("/health/mongodb",
+    new HealthCheckOptions { Predicate = check => check.Name == "mongodb" });
 
 app.MapBrokerEndpoints(brokerCheckRegion);
 app.MapCustomerReviewEndpoints();

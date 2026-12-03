@@ -1,0 +1,46 @@
+<div class="quote-list-title">
+  <h3>Quotes</h3>
+  <button type="button" (click)="refresh()">Osvježi listu</button>
+</div>
+
+@if (pendingCount() > 0) {
+  <p class="quote-list-updating" role="status"><strong>Updating…</strong> Sačuvane izmjene još stižu na listu.</p>
+}
+@if (unavailable()) {
+  <p class="error-message" role="alert">Lista quoteova trenutno nije dostupna.</p>
+}
+
+@if (quotes(); as items) {
+  @if (items.length > 0) {
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Quote</th>
+            <th scope="col">Tip</th>
+            <th scope="col">Premium (prva opcija)</th>
+            <th scope="col">Technical / Benchmark</th>
+            <th scope="col">Rate change</th>
+            <th scope="col">Akcija</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (quote of items; track quote.id) {
+            <tr>
+              <td>#{{ quote.id }}</td>
+              <td>{{ quote.isRenewal === null ? '—' : quote.isRenewal ? 'Renewal' : 'New business' }}</td>
+              <td>{{ (quote.options[0]?.premium | number:'1.2-2') ?? '—' }}</td>
+              <td>{{ (quote.technicalPrice | number:'1.2-2') ?? '—' }} / {{ (quote.benchmarkPrice | number:'1.2-2') ?? '—' }}</td>
+              <td>{{ quote.effectiveRateChangePercent === null ? '—' : (quote.effectiveRateChangePercent | number:'1.2-2') + '%' }}</td>
+              <td><button type="button" [attr.aria-label]="'Otvori quote #' + quote.id" (click)="opened.emit(quote)">Detalji</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!unavailable() && pendingCount() === 0) {
+    <p>Nema sačuvanih quoteova za ovaj submission.</p>
+  }
+} @else if (!unavailable()) {
+  <p role="status">Učitavam quoteove…</p>
+}

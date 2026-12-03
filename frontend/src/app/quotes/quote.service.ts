@@ -31,6 +31,12 @@ export interface Quote {
   options: QuoteOption[];
 }
 
+export interface QuoteListItem extends Quote {
+  brokerId: number;
+  brokerName: string;
+  insuredName: string;
+}
+
 export interface OverrideRateChangeRequest {
   overridePercent: number | null;
   comment: string;
@@ -79,6 +85,10 @@ export class QuoteService {
 
   create(submissionId: number, request: CreateQuoteRequest): Observable<Quote> {
     return this.http.post<Quote>(`/api/submissions/${submissionId}/quotes`, request);
+  }
+
+  listForSubmission(submissionId: number): Observable<QuoteListItem[]> {
+    return this.http.get<QuoteListItem[]>(`/api/submissions/${submissionId}/quotes`);
   }
 
   overrideRateChange(submissionId: number, quoteId: number, request: OverrideRateChangeRequest): Observable<Quote> {
