@@ -134,3 +134,29 @@ fieldset {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.quote-options {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e1eaf5;
+}
+
+.quote-option-form {
+  margin-top: 12px;
+}
+
+.quote-options td button {
+  margin: 0;
+}
+
+.quote-options td button[aria-pressed='true'] {
+  background: #173f70;
+}
+
+.quote-option-status {
+  white-space: nowrap;
+}
+
+.quote-confirmation .quote-option-controls-title {
+  margin-top: 16px;
+}

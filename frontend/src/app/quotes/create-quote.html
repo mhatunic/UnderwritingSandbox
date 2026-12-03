@@ -63,37 +63,37 @@
 
   <app-quote-list [submissionId]="submissionId()" (opened)="openQuote($event)" />
 
-  @if (saveState.kind === 'success') {
-    @for (selectedQuote of [saveState.quote]; track selectedQuote.id) {
+  @if (saveState.kind === 'idle' && store.selected(); as selection) {
+    @for (selectedQuote of [selection.quote]; track selectedQuote.id) {
     <div class="quote-confirmation">
-      <p class="quote-confirmation-status" [class.success-message]="saveState.created" role="status">
-        Quote #{{ saveState.quote.id }}{{ saveState.created ? ' je sačuvan.' : '' }}
+      <p class="quote-confirmation-status" [class.success-message]="selection.created" role="status">
+        Quote #{{ selection.quote.id }}{{ selection.created ? ' je sačuvan.' : '' }}
       </p>
-      @if (saveState.quote.options[0]; as option) {
+      @if (selection.quote.options[0]; as option) {
         <dl class="quote-summary">
           <div><dt>Prva opcija</dt><dd>#{{ option.id }}</dd></div>
           <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
           <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
           <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
-          <div class="quote-summary-price"><dt>Technical price</dt><dd>{{ (saveState.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
-          <div class="quote-summary-price"><dt>Benchmark price</dt><dd>{{ (saveState.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
-          @if (saveState.quote.isRenewal) {
-            <div><dt>Expiring premium</dt><dd>{{ saveState.quote.expiringPremium | number:'1.2-2' }}</dd></div>
-            <div><dt>Izračunati rate change</dt><dd>{{ saveState.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
-            @if (saveState.quote.rateChangeOverridePercent !== null) {
-              <div><dt>Primijenjeni rate change</dt><dd>{{ saveState.quote.effectiveRateChangePercent | number:'1.2-2' }}%</dd></div>
+          <div class="quote-summary-price"><dt>Technical price</dt><dd>{{ (selection.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
+          <div class="quote-summary-price"><dt>Benchmark price</dt><dd>{{ (selection.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
+          @if (selection.quote.isRenewal) {
+            <div><dt>Expiring premium</dt><dd>{{ selection.quote.expiringPremium | number:'1.2-2' }}</dd></div>
+            <div><dt>Izračunati rate change</dt><dd>{{ selection.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
+            @if (selection.quote.rateChangeOverridePercent !== null) {
+              <div><dt>Primijenjeni rate change</dt><dd>{{ selection.quote.effectiveRateChangePercent | number:'1.2-2' }}%</dd></div>
             }
           }
         </dl>
       }
 
-      @if (saveState.quote.isRenewal && saveState.quote.rateChangePercent !== null) {
-        @if (saveState.quote.rateChangeOverrideComment; as comment) {
+      @if (selection.quote.isRenewal && selection.quote.rateChangePercent !== null) {
+        @if (selection.quote.rateChangeOverrideComment; as comment) {
           <p class="quote-override-comment"><strong>Razlog za override:</strong> {{ comment }}</p>
         }
 
         @if (override.kind === 'closed') {
-          <button type="button" (click)="startOverride(saveState.quote)">Override rate change</button>
+          <button type="button" (click)="startOverride(selection.quote)">Override rate change</button>
         } @else {
           <form class="quote-override-form" [formGroup]="overrideForm" (ngSubmit)="saveOverride()">
             <fieldset [disabled]="override.kind === 'saving'">
@@ -125,11 +125,79 @@
           </form>
         }
       }
-      @if (saveState.quote.options[0]; as option) {
-        <app-quote-authority [submissionId]="saveState.quote.submissionId" [quoteId]="saveState.quote.id"
-          [optionId]="option.id" [optionLimit]="option.limit" (statusRefreshed)="bindCheck.refreshIfChecked()" />
-        <app-quote-bind-check #bindCheck [submissionId]="saveState.quote.submissionId"
-          [quoteId]="saveState.quote.id" [quoteOptionId]="option.id" />
+      <section class="quote-options" aria-labelledby="quote-options-title">
+        <h3 id="quote-options-title">Opcije ponude</h3>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Opcija</th>
+                <th scope="col">Premium</th>
+                <th scope="col">Limit</th>
+                <th scope="col">Deductible</th>
+                <th scope="col">Status</th>
+                <th scope="col">Kontrole</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of store.optionRows(); track row.key) {
+                <tr>
+                  <th scope="row">{{ row.status === 'saving' ? 'Nova opcija' : '#' + row.option.id }}</th>
+                  <td>{{ row.option.premium | number:'1.2-2' }}</td>
+                  <td>{{ row.option.limit | number:'1.2-2' }}</td>
+                  <td>{{ row.option.deductible | number:'1.2-2' }}</td>
+                  <td>
+                    <span class="quote-option-status" role="status">
+                      {{ row.status === 'saving' ? 'Saving…' : row.status === 'updating' ? 'Updating…' : 'Sačuvano' }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (row.status !== 'saving') {
+                      <button type="button" [attr.aria-pressed]="store.activeOption()?.id === row.option.id"
+                        [attr.aria-label]="'Prikaži kontrole za opciju #' + row.option.id"
+                        (click)="store.chooseOption(row.option.id)">
+                        Kontrole
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <form class="quote-option-form" [formGroup]="optionForm" (ngSubmit)="addOption(selection.quote)">
+          <fieldset [disabled]="!!reason" [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
+            <div class="quote-fields">
+              @for (field of optionFields; track field.name) {
+                @let message = optionFieldMessage(field.name);
+                <div class="quote-field">
+                  <label [for]="'quote-option-' + field.name">{{ field.label }}</label>
+                  <input [id]="'quote-option-' + field.name" type="number" [min]="field.min" step="0.01"
+                    [formControlName]="field.name" aria-required="true"
+                    [attr.aria-describedby]="'quote-option-' + field.name + '-message'"
+                    [attr.aria-invalid]="!!message" />
+                  <small [id]="'quote-option-' + field.name + '-message'" aria-live="polite">{{ message }}</small>
+                </div>
+              }
+            </div>
+            <button type="submit">Dodaj opciju</button>
+          </fieldset>
+          @if (store.optionError(); as error) {
+            <p class="error-message" role="alert">{{ error }}</p>
+          }
+        </form>
+      </section>
+
+      @if (store.activeOption(); as activeOption) {
+        @for (option of [activeOption]; track option.id) {
+          <h3 class="quote-option-controls-title">Kontrole za opciju #{{ option.id }}</h3>
+          <app-quote-authority [submissionId]="selection.quote.submissionId" [quoteId]="selection.quote.id"
+            [optionId]="option.id" [optionLimit]="option.limit" (statusRefreshed)="bindCheck.refreshIfChecked()" />
+          <app-quote-bind-check #bindCheck [submissionId]="selection.quote.submissionId"
+            [quoteId]="selection.quote.id" [quoteOptionId]="option.id" />
+        }
       }
     </div>
     }

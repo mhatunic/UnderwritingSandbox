@@ -58,6 +58,7 @@ builder.Services.AddSingleton<IMongoDatabase>(services =>
 builder.Services.AddSingleton<MongoQuoteReadModel>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
+builder.Services.AddScoped<AddQuoteOptionHandler>();
 builder.Services.AddScoped<OverrideQuoteRateChangeHandler>();
 builder.Services.AddScoped<QuoteEventPublisher>();
 builder.Services.AddScoped<EfQuoteProjectionSource>();

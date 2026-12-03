@@ -23,6 +23,11 @@ public sealed class EfQuoteRepository(UnderwritingDbContext context) : IQuoteRep
             .Include(quote => quote.Options)
             .SingleOrDefaultAsync(quote => quote.Id == quoteId && quote.SubmissionId == submissionId, cancellationToken);
 
+    public async Task SaveAddedOptionAsync(CancellationToken cancellationToken)
+    {
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<bool> TrySaveRateChangeOverrideAsync(CancellationToken cancellationToken)
     {
         try

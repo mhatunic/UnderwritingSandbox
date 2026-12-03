@@ -28,8 +28,7 @@ public sealed class Quote
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(submissionId);
 
         SubmissionId = submissionId;
-        var firstOption = new QuoteOption(premium, limit, deductible);
-        _options.Add(firstOption);
+        var firstOption = AddOption(premium, limit, deductible);
         (TechnicalPrice, BenchmarkPrice) = QuoteRater.Calculate(firstOption);
 
         IsRenewal = isRenewal;
@@ -46,6 +45,13 @@ public sealed class Quote
         {
             throw new ArgumentException("Expiring premium is only valid for a renewal.", nameof(expiringPremium));
         }
+    }
+
+    public QuoteOption AddOption(decimal premium, decimal limit, decimal deductible)
+    {
+        var option = new QuoteOption(premium, limit, deductible);
+        _options.Add(option);
+        return option;
     }
 
     public void OverrideRateChange(decimal rateChangePercent, string comment)

@@ -17,6 +17,8 @@ export interface QuoteOption {
   deductible: number;
 }
 
+export type QuoteOptionAmounts = Omit<QuoteOption, 'id'>;
+
 export interface Quote {
   id: number;
   submissionId: number;
@@ -85,6 +87,10 @@ export class QuoteService {
 
   create(submissionId: number, request: CreateQuoteRequest): Observable<Quote> {
     return this.http.post<Quote>(`/api/submissions/${submissionId}/quotes`, request);
+  }
+
+  addOption(submissionId: number, quoteId: number, request: QuoteOptionAmounts): Observable<QuoteOption> {
+    return this.http.post<QuoteOption>(`/api/submissions/${submissionId}/quotes/${quoteId}/options`, request);
   }
 
   listForSubmission(submissionId: number): Observable<QuoteListItem[]> {
