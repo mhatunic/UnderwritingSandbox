@@ -22,6 +22,39 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.BindRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("QuoteOptionId")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("RejectionReasons")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuoteOptionId");
+
+                    b.ToTable("BindRequests", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Brokers.Broker", b =>
                 {
                     b.Property<int>("Id")
@@ -333,6 +366,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.HasIndex("InsuredId");
 
                     b.ToTable("Submissions", (string)null);
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.BindRequest", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Quotes.QuoteOption", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteOptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Brokers.BrokerRegionApproval", b =>

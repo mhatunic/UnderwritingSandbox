@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
@@ -11,6 +12,7 @@ public sealed class UnderwritingDbContext : DbContext
 {
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<BindRequest> BindRequests => Set<BindRequest>();
     public DbSet<AuthorityReferral> AuthorityReferrals => Set<AuthorityReferral>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
@@ -87,6 +89,16 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Property(option => option.Premium).HasPrecision(18, 2);
             entity.Property(option => option.Limit).HasPrecision(18, 2);
             entity.Property(option => option.Deductible).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<BindRequest>(entity =>
+        {
+            entity.ToTable("BindRequests");
+            entity.HasKey(request => request.Id);
+            entity.Property(request => request.Id).ValueGeneratedOnAdd();
+            entity.Property(request => request.Status).HasConversion<string>().IsConcurrencyToken();
+            entity.HasOne<QuoteOption>().WithMany().HasForeignKey(request => request.QuoteOptionId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AuthorityReferral>(entity =>
