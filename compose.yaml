@@ -54,6 +54,9 @@ services:
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
       MongoReadModel__ConnectionString: "mongodb://mongodb:27017"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__UserName: ${RABBITMQ_USER:-underwriting}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-underwriting-dev}
       ConnectionStrings__Underwriting: "Host=postgres;Port=5432;Database=underwriting;Username=underwriting;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     ports:
       - "127.0.0.1:5181:8080"

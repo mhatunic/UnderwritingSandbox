@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
 using UnderwritingSandbox.Api.Authority;
+using UnderwritingSandbox.Api.Binds;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Licensing;
@@ -10,6 +11,7 @@ using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
+using UnderwritingSandbox.Application.Binds;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
@@ -19,9 +21,11 @@ using UnderwritingSandbox.Application.Quotes.CreateQuote;
 using UnderwritingSandbox.Application.Sanctions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
+using UnderwritingSandbox.Infrastructure.Binds;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Licensing;
+using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.Quotes;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
@@ -38,6 +42,12 @@ builder.Services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<
 builder.Services.AddScoped<IPipelineBehavior<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteValidationBehavior>();
 builder.Services.AddScoped<IRequestHandler<CreateQuoteCommand, CreateQuoteResult>, CreateQuoteHandler>();
 builder.Services.AddScoped<IQuoteRepository, EfQuoteRepository>();
+builder.Services.AddScoped<IBindRequestStore, EfBindRequestStore>();
+builder.Services.AddScoped<RequestBindHandler>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
+builder.Services.AddSingleton<BindRabbitMqConnection>();
+builder.Services.AddSingleton<IBindRequestedPublisher, RabbitMqBindRequestedPublisher>();
 builder.Services.AddOptions<MongoQuoteReadModelOptions>()
     .BindConfiguration(MongoQuoteReadModelOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString) && !string.IsNullOrWhiteSpace(options.DatabaseName),
@@ -157,5 +167,6 @@ app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
+app.MapBindEndpoints();
 
 app.Run();
