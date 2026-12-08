@@ -6,4 +6,6 @@ public interface IBindRequestStore
 {
     Task AddAsync(BindRequest request, CancellationToken cancellationToken);
     Task<BindRequest?> FindAsync(int requestId, CancellationToken cancellationToken);
+    Task<BindRequest?> FindForUpdateAsync(int requestId, CancellationToken cancellationToken);
+    Task<bool> TrySaveOutcomeAsync(CancellationToken cancellationToken);
 }

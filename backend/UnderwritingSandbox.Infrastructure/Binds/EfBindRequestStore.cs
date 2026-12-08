@@ -16,4 +16,21 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindReq
     public Task<BindRequest?> FindAsync(int requestId, CancellationToken cancellationToken) =>
         context.BindRequests.AsNoTracking()
             .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
+
+    public Task<BindRequest?> FindForUpdateAsync(int requestId, CancellationToken cancellationToken) =>
+        context.BindRequests.AsTracking()
+            .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
+
+    public async Task<bool> TrySaveOutcomeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
 }

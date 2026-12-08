@@ -44,10 +44,14 @@ builder.Services.AddScoped<IRequestHandler<CreateQuoteCommand, CreateQuoteResult
 builder.Services.AddScoped<IQuoteRepository, EfQuoteRepository>();
 builder.Services.AddScoped<IBindRequestStore, EfBindRequestStore>();
 builder.Services.AddScoped<RequestBindHandler>();
+builder.Services.AddScoped<ProcessBindRequestHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
 builder.Services.AddSingleton<BindRabbitMqConnection>();
 builder.Services.AddSingleton<IBindRequestedPublisher, RabbitMqBindRequestedPublisher>();
+builder.Services.AddHostedService(services => new BindRequestWorker(
+    services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
+    services.GetRequiredService<ILogger<BindRequestWorker>>(), brokerCheckRegion));
 builder.Services.AddOptions<MongoQuoteReadModelOptions>()
     .BindConfiguration(MongoQuoteReadModelOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString) && !string.IsNullOrWhiteSpace(options.DatabaseName),
