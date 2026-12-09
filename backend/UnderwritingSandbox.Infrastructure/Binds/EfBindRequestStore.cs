@@ -21,6 +21,9 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindReq
         context.BindRequests.AsTracking()
             .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
 
+    public Task<bool> HasProcessedMessageAsync(string messageId, CancellationToken cancellationToken) =>
+        context.InboxMessages.AnyAsync(message => message.MessageId == messageId, cancellationToken);
+
     public async Task<bool> TrySaveOutcomeAsync(CancellationToken cancellationToken)
     {
         try

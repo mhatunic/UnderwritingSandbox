@@ -55,6 +55,28 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("BindRequests", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.Policy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BindRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BindRequestId")
+                        .IsUnique();
+
+                    b.ToTable("Policies", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Brokers.Broker", b =>
                 {
                     b.Property<int>("Id")
@@ -368,11 +390,39 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Submissions", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.InboxMessage", b =>
+                {
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("BindRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("BindRequestId");
+
+                    b.ToTable("InboxMessages", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.BindRequest", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Quotes.QuoteOption", null)
                         .WithMany()
                         .HasForeignKey("QuoteOptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.Policy", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Binds.BindRequest", null)
+                        .WithOne()
+                        .HasForeignKey("UnderwritingSandbox.Domain.Binds.Policy", "BindRequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -468,6 +518,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
 
                     b.Navigation("Insured");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.InboxMessage", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Binds.BindRequest", null)
+                        .WithMany()
+                        .HasForeignKey("BindRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.Quote", b =>

@@ -11,8 +11,15 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
     ISubmissionRepository submissions, ControlsEngine controls, TimeProvider timeProvider,
     ILogger<ProcessBindRequestHandler> logger)
 {
-    public async Task HandleAsync(BindRequested message, string brokerRegion, CancellationToken cancellationToken)
+    public async Task HandleAsync(BindRequested message, string messageId, string brokerRegion,
+        CancellationToken cancellationToken)
     {
+        if (await requests.HasProcessedMessageAsync(messageId, cancellationToken))
+        {
+            logger.LogInformation("Skipping already processed Bind message {MessageId}.", messageId);
+            return;
+        }
+
         var request = await requests.FindForUpdateAsync(message.BindRequestId, cancellationToken);
         if (request is null)
         {
