@@ -4,6 +4,7 @@ using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
 using UnderwritingSandbox.Domain.Quotes;
+using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Quotes;
 
 namespace UnderwritingSandbox.Infrastructure.Persistence;
@@ -13,6 +14,8 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<BindRequest> BindRequests => Set<BindRequest>();
+    public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<AuthorityReferral> AuthorityReferrals => Set<AuthorityReferral>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
@@ -98,6 +101,24 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Property(request => request.Id).ValueGeneratedOnAdd();
             entity.Property(request => request.Status).HasConversion<string>().IsConcurrencyToken();
             entity.HasOne<QuoteOption>().WithMany().HasForeignKey(request => request.QuoteOptionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.ToTable("Policies");
+            entity.HasKey(policy => policy.Id);
+            entity.Property(policy => policy.Id).ValueGeneratedOnAdd();
+            entity.HasOne<BindRequest>().WithOne().HasForeignKey<Policy>(policy => policy.BindRequestId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InboxMessage>(entity =>
+        {
+            entity.ToTable("InboxMessages");
+            entity.HasKey(message => message.MessageId);
+            entity.Property(message => message.MessageId).HasMaxLength(InboxMessage.MaxMessageIdLength);
+            entity.HasOne<BindRequest>().WithMany().HasForeignKey(message => message.BindRequestId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

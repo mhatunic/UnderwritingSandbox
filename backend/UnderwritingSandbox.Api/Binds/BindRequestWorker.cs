@@ -92,11 +92,20 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
             return;
         }
 
+        var messageId = delivery.BasicProperties.MessageId;
+        if (string.IsNullOrWhiteSpace(messageId) || messageId.Length > InboxMessage.MaxMessageIdLength)
+        {
+            logger.LogWarning("Rejecting Bind request {BindRequestId} with a missing or invalid MessageId.",
+                message.BindRequestId);
+            await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, stoppingToken);
+            return;
+        }
+
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var handler = scope.ServiceProvider.GetRequiredService<ProcessBindRequestHandler>();
-            await handler.HandleAsync(message, brokerRegion, stoppingToken);
+            await handler.HandleAsync(message, messageId, brokerRegion, stoppingToken);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {

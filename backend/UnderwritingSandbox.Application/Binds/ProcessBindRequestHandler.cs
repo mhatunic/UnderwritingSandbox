@@ -11,8 +11,15 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
     ISubmissionRepository submissions, ControlsEngine controls, TimeProvider timeProvider,
     ILogger<ProcessBindRequestHandler> logger)
 {
-    public async Task HandleAsync(BindRequested message, string brokerRegion, CancellationToken cancellationToken)
+    public async Task HandleAsync(BindRequested message, string messageId, string brokerRegion,
+        CancellationToken cancellationToken)
     {
+        if (await requests.HasProcessedMessageAsync(messageId, cancellationToken))
+        {
+            logger.LogInformation("Skipping already processed Bind message {MessageId}.", messageId);
+            return;
+        }
+
         var request = await requests.FindForUpdateAsync(message.BindRequestId, cancellationToken);
         if (request is null)
         {
@@ -24,9 +31,11 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
             return;
 
         var reasons = await EvaluateAsync(request.QuoteOptionId, brokerRegion, cancellationToken);
-        request.Complete(timeProvider.GetUtcNow(), reasons);
-        if (!await requests.TrySaveOutcomeAsync(cancellationToken))
-            logger.LogInformation("Bind request {BindRequestId} changed during processing.", message.BindRequestId);
+        var completedAt = timeProvider.GetUtcNow();
+        request.Complete(completedAt, reasons);
+        var policy = request.Status == BindRequestStatus.Bound ? new Policy(request.Id, completedAt) : null;
+        if (!await requests.TrySaveOutcomeAsync(request, messageId, policy, cancellationToken))
+            logger.LogInformation("Bind request {BindRequestId} was already completed during processing.", request.Id);
     }
 
     private async Task<IReadOnlyList<string>> EvaluateAsync(int optionId, string brokerRegion,
