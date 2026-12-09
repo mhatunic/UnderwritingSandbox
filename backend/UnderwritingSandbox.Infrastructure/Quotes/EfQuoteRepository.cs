@@ -23,6 +23,11 @@ public sealed class EfQuoteRepository(UnderwritingDbContext context) : IQuoteRep
             .Include(quote => quote.Options)
             .SingleOrDefaultAsync(quote => quote.Id == quoteId && quote.SubmissionId == submissionId, cancellationToken);
 
+    public Task<Quote?> FindByOptionAsync(int optionId, CancellationToken cancellationToken) =>
+        context.Quotes.AsNoTracking()
+            .Include(quote => quote.Options)
+            .SingleOrDefaultAsync(quote => quote.Options.Any(option => option.Id == optionId), cancellationToken);
+
     public async Task SaveAddedOptionAsync(CancellationToken cancellationToken)
     {
         await context.SaveChangesAsync(cancellationToken);

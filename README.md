@@ -42,7 +42,7 @@ Pokreni aplikaciju:
 docker compose up --build
 ```
 
-Compose izgradi imageove aplikacije i pokrene API, frontend, PostgreSQL i MongoDB. Pri prvom pokretanju preuzimanje može potrajati. Logovi ostaju prikazani u terminalu; za zaustavljanje pritisni `Ctrl+C`.
+Compose izgradi imageove aplikacije i pokrene API, frontend, PostgreSQL, MongoDB i RabbitMQ. Pri prvom pokretanju preuzimanje može potrajati. Logovi ostaju prikazani u terminalu; za zaustavljanje pritisni `Ctrl+C`.
 
 Otvori:
 
@@ -84,7 +84,7 @@ Dok komanda radi, izmjene u `backend` rebuildaju API, a izmjene u `frontend` reb
 
 ## Kako su servisi povezani
 
-`compose.yaml` definiše četiri servisa:
+`compose.yaml` definiše pet servisa:
 
 | Service | Uloga | Lokalna adresa |
 | --- | --- | --- |
@@ -92,13 +92,31 @@ Dok komanda radi, izmjene u `backend` rebuildaju API, a izmjene u `frontend` reb
 | `frontend` | Nginx poslužuje izgrađenu Angular aplikaciju na portu 80 unutar containera | `localhost:4200` |
 | `postgres` | PostgreSQL 18; baza `underwriting`, korisnik `underwriting` | `localhost:5432` |
 | `mongodb` | MongoDB 8.0 za quote read model | `127.0.0.1:27017` |
+| `rabbitmq` | RabbitMQ broker za pozadinsku obradu Binda | `127.0.0.1:5672` za AMQP, `127.0.0.1:15672` za Management UI |
 
 Browser šalje `/health` i `/submissions` na frontend adresu. Nginx ih prosljeđuje na `api:8080` preko Compose mreže. `depends_on` pokreće API container prije frontenda, ali ne garantuje da je API spreman za requestove.
 
 PostgreSQL je pokrenut kao zaseban servis. API čeka njegov uspješan healthcheck,
 i koristi EF Core za snimanje i čitanje submissiona u PostgreSQL-u.
 Prije prvog korištenja primijeni migracije na bazu. Podaci ostaju u named volumeu nakon restarta.
-RabbitMQ i Kafka još nisu dio aktivnog Compose setupa.
+
+## RabbitMQ u Dockeru
+
+```bash
+docker compose up -d --wait rabbitmq
+docker compose ps rabbitmq
+```
+
+Otvori Management UI na http://127.0.0.1:15672. Compose za lokalni razvoj koristi korisnika
+`underwriting` i lozinku `underwriting-dev` ako ih ne postaviš kroz `RABBITMQ_USER` i
+`RABBITMQ_PASSWORD` u `.env`. Oba porta su dostupna samo preko lokalne adrese računara.
+Unutar Compose mreže klijent koristi `rabbitmq:5672`.
+
+RabbitMQ inicijalizira korisnika i lozinku pri prvom stvaranju podataka. Promjena `.env` sama
+po sebi ne mijenja korisnika ili lozinku u postojećem `rabbitmq_data` volumeu.
+
+Backend topologija za Bind koristi direct exchange `underwriting.bind`, red `bind-requests`
+i binding `bind.requested`. `BindRabbitMqTopology` deklarira sva tri pomoću .NET klijenta.
 
 ## PostgreSQL u Dockeru
 
