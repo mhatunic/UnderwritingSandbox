@@ -115,8 +115,11 @@ Unutar Compose mreže klijent koristi `rabbitmq:5672`.
 RabbitMQ inicijalizira korisnika i lozinku pri prvom stvaranju podataka. Promjena `.env` sama
 po sebi ne mijenja korisnika ili lozinku u postojećem `rabbitmq_data` volumeu.
 
-Backend topologija za Bind koristi direct exchange `underwriting.bind`, red `bind-requests`
-i binding `bind.requested`. `BindRabbitMqTopology` deklarira sva tri pomoću .NET klijenta.
+Backend za Bind koristi direct exchange `underwriting.bind`. Ključ `bind.requested` vodi u
+`bind-requests`, a `bind.dead` u završni red `bind-requests.dlq`. Ključevi `bind.retry.1`,
+`bind.retry.2` i `bind.retry.3` vode u odgovarajuće retry redove. RabbitMQ iz njih proslijedi
+poruku nazad pod ključem `bind.requested` nakon 2, 5 ili 15 sekundi. Topologiju deklarira
+`BindRabbitMqTopology` pomoću .NET klijenta.
 
 ## PostgreSQL u Dockeru
 
