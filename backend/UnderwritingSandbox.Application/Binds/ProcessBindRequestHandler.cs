@@ -27,7 +27,14 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
             return;
         }
 
-        if (request.Status != BindRequestStatus.Requested)
+        if (request.Status == BindRequestStatus.Requested)
+        {
+            request.StartChecking();
+            if (!await requests.TrySaveCheckingAsync(request, cancellationToken))
+                return;
+        }
+
+        if (request.Status != BindRequestStatus.Checking)
             return;
 
         var reasons = await EvaluateAsync(request.QuoteOptionId, brokerRegion, cancellationToken);

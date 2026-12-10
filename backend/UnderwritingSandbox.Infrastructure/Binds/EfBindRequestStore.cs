@@ -37,6 +37,22 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindReq
     public Task<bool> HasProcessedMessageAsync(string messageId, CancellationToken cancellationToken) =>
         context.InboxMessages.AnyAsync(message => message.MessageId == messageId, cancellationToken);
 
+    public async Task<bool> TrySaveCheckingAsync(BindRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A concurrent delivery may have entered Checking or already finished processing.
+            var entry = context.Entry(request);
+            await entry.ReloadAsync(cancellationToken);
+            return entry.State != EntityState.Detached && request.Status == BindRequestStatus.Checking;
+        }
+    }
+
     public async Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, Policy? policy,
         CancellationToken cancellationToken)
     {
