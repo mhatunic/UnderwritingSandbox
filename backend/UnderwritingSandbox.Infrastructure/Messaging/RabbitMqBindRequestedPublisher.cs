@@ -28,7 +28,7 @@ public sealed class RabbitMqBindRequestedPublisher(BindRabbitMqConnection connec
             {
                 Persistent = true,
                 ContentType = "application/json",
-                MessageId = $"bind-requested:{message.BindRequestId}"
+                MessageId = message.GetMessageId()
             };
             await channel.BasicPublishAsync(BindRabbitMqTopology.Exchange, BindRabbitMqTopology.RequestedRoutingKey,
                 mandatory: true, basicProperties: properties, body: JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions),
