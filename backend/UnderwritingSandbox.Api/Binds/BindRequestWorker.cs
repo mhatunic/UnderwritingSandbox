@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using RabbitMQ.Client.Exceptions;
@@ -10,11 +9,7 @@ namespace UnderwritingSandbox.Api.Binds;
 internal sealed class BindRequestWorker(BindRabbitMqConnection connections, IServiceScopeFactory scopeFactory,
     ILogger<BindRequestWorker> logger, string brokerRegion) : BackgroundService
 {
-    private const string RetryCountHeader = "bind-retry-count";
-    private const string FailureReasonHeader = "bind-failure-reason";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan RecoveryDelay = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan PublishTimeout = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -80,17 +75,9 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
         CancellationToken stoppingToken)
     {
         var retryCount = ReadRetryCount(delivery.BasicProperties.Headers);
-        BindRequested? message = null;
-        try
-        {
-            message = JsonSerializer.Deserialize<BindRequested>(delivery.Body.Span, JsonOptions);
-        }
-        catch (JsonException)
-        {
-            // Invalid JSON cannot become a valid Bind request by retrying it.
-        }
+        var message = BindRabbitMqDelivery.ReadRequest(delivery.Body.Span);
 
-        if (message is null || message.BindRequestId <= 0)
+        if (message is null)
         {
             logger.LogWarning("Sending a malformed BindRequested delivery to the DLQ.");
             await TransferAsync(channel, delivery, BindRabbitMqTopology.DeadLetterRoutingKey,
@@ -99,7 +86,7 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
         }
 
         var messageId = delivery.BasicProperties.MessageId;
-        if (string.IsNullOrWhiteSpace(messageId) || messageId.Length > InboxMessage.MaxMessageIdLength)
+        if (!BindRabbitMqDelivery.IsValidMessageId(messageId))
         {
             logger.LogWarning("Sending Bind request {BindRequestId} with a missing or invalid MessageId to the DLQ.",
                 message.BindRequestId);
@@ -140,40 +127,17 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
 
     private static int? ReadRetryCount(IDictionary<string, object?>? headers)
     {
-        if (headers is null || !headers.TryGetValue(RetryCountHeader, out var value))
+        if (headers is null || !headers.TryGetValue(BindRabbitMqDelivery.RetryCountHeader, out var value))
             return 0;
 
         return value is int count && count >= 0 && count <= BindRabbitMqTopology.RetryStages.Count ? count : null;
     }
 
-    private static async Task TransferAsync(IChannel channel, BasicDeliverEventArgs delivery, string routingKey,
+    private static Task TransferAsync(IChannel channel, BasicDeliverEventArgs delivery, string routingKey,
         int retryCount, string reason, CancellationToken stoppingToken)
     {
-        var properties = new BasicProperties
-        {
-            Persistent = true,
-            ContentType = delivery.BasicProperties.ContentType,
-            MessageId = delivery.BasicProperties.MessageId,
-            CorrelationId = delivery.BasicProperties.CorrelationId,
-            Headers = new Dictionary<string, object?>
-            {
-                [RetryCountHeader] = retryCount,
-                [FailureReasonHeader] = reason
-            }
-        };
-
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        deadline.CancelAfter(PublishTimeout);
-        try
-        {
-            await channel.BasicPublishAsync(BindRabbitMqTopology.Exchange, routingKey, mandatory: true,
-                basicProperties: properties, body: delivery.Body, cancellationToken: deadline.Token);
-        }
-        catch (OperationCanceledException exception) when (!stoppingToken.IsCancellationRequested && deadline.IsCancellationRequested)
-        {
-            throw new TimeoutException("RabbitMQ did not confirm the Bind message transfer in time.", exception);
-        }
-
-        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
+        var properties = BindRabbitMqDelivery.CreateTransferProperties(delivery.BasicProperties, retryCount, reason);
+        return BindRabbitMqDelivery.PublishAndAckAsync(channel, delivery.DeliveryTag, routingKey, properties,
+            delivery.Body, stoppingToken);
     }
 }

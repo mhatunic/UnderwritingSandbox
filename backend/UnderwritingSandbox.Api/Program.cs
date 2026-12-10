@@ -48,6 +48,7 @@ builder.Services.AddScoped<ProcessBindRequestHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
 builder.Services.AddSingleton<BindRabbitMqConnection>();
+builder.Services.AddSingleton<BindDeadLetterReplay>();
 builder.Services.AddSingleton<IBindRequestedPublisher, RabbitMqBindRequestedPublisher>();
 builder.Services.AddHostedService(services => new BindRequestWorker(
     services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
@@ -172,5 +173,7 @@ app.MapSubmissionEndpoints(brokerCheckRegion);
 app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
 app.MapBindEndpoints();
+if (app.Services.GetRequiredService<IOptions<BindRabbitMqOptions>>().Value.EnableDeadLetterReplay)
+    app.MapBindDeadLetterEndpoints();
 
 app.Run();
