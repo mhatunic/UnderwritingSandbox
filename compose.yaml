@@ -57,6 +57,7 @@ services:
       RabbitMq__HostName: "rabbitmq"
       RabbitMq__UserName: ${RABBITMQ_USER:-underwriting}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-underwriting-dev}
+      RabbitMq__EnableDeadLetterReplay: ${RABBITMQ_ENABLE_DLQ_REPLAY:-false}
       ConnectionStrings__Underwriting: "Host=postgres;Port=5432;Database=underwriting;Username=underwriting;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     ports:
       - "127.0.0.1:5181:8080"

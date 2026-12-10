@@ -115,8 +115,23 @@ Unutar Compose mreže klijent koristi `rabbitmq:5672`.
 RabbitMQ inicijalizira korisnika i lozinku pri prvom stvaranju podataka. Promjena `.env` sama
 po sebi ne mijenja korisnika ili lozinku u postojećem `rabbitmq_data` volumeu.
 
-Backend topologija za Bind koristi direct exchange `underwriting.bind`, red `bind-requests`
-i binding `bind.requested`. `BindRabbitMqTopology` deklarira sva tri pomoću .NET klijenta.
+Backend za Bind koristi direct exchange `underwriting.bind`. Ključ `bind.requested` vodi u
+`bind-requests`, a `bind.dead` u završni red `bind-requests.dlq`. Ključevi `bind.retry.1`,
+`bind.retry.2` i `bind.retry.3` vode u odgovarajuće retry redove. RabbitMQ iz njih proslijedi
+poruku nazad pod ključem `bind.requested` nakon 2, 5 ili 15 sekundi. Topologiju deklarira
+`BindRabbitMqTopology` pomoću .NET klijenta.
+
+Za lokalno ponovno slanje jedne valjane poruke iz DLQ-a, nakon što otkloniš uzrok greške:
+
+```bash
+RABBITMQ_ENABLE_DLQ_REPLAY=true docker compose up -d --build api
+curl -i -X POST http://127.0.0.1:5181/dev/bind-requests/dlq/replay
+```
+
+`202` vraća ID postojećeg Bind zahtjeva i `Location` za provjeru ishoda. `204` znači da
+je DLQ prazan. `409` znači da postoje samo poruke kojima treba ispraviti sadržaj ili
+`MessageId`. Te poruke ostaju u DLQ-u za pregled. `503` znači da ponovno slanje nije
+potvrđeno. Endpoint je isključen dok opcija nije uključena.
 
 ## PostgreSQL u Dockeru
 

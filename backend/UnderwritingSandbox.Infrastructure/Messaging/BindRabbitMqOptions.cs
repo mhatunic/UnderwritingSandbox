@@ -8,4 +8,5 @@ public sealed class BindRabbitMqOptions
     public int Port { get; init; } = 5672;
     public string UserName { get; init; } = "underwriting";
     public string Password { get; init; } = "";
+    public bool EnableDeadLetterReplay { get; init; }
 }
