@@ -1,4 +1,5 @@
 using UnderwritingSandbox.Application.Binds;
+using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Domain.Binds;
 
 namespace UnderwritingSandbox.Api.Binds;
@@ -7,7 +8,20 @@ internal static class BindEndpoints
 {
     public static void MapBindEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/submissions/{submissionId:int}/quotes/{quoteId:int}/options/{optionId:int}/bind",
+        const string optionBindPath = "/submissions/{submissionId:int}/quotes/{quoteId:int}/options/{optionId:int}/bind";
+
+        app.MapGet(optionBindPath, async Task<IResult> (int submissionId, int quoteId, int optionId,
+            IQuoteRepository quotes, IBindRequestStore requests, CancellationToken cancellationToken) =>
+        {
+            var quote = await quotes.FindAsync(submissionId, quoteId, cancellationToken);
+            if (quote is null || !quote.Options.Any(option => option.Id == optionId))
+                return Results.NotFound();
+
+            var request = await requests.FindLatestForOptionAsync(optionId, cancellationToken);
+            return Results.Ok(new { request = request is null ? null : ToResponse(request) });
+        });
+
+        app.MapPost(optionBindPath,
             async Task<IResult> (int submissionId, int quoteId, int optionId, RequestBindHandler handler,
                 CancellationToken cancellationToken) =>
             {

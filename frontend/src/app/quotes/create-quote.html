@@ -62,6 +62,9 @@
   </form>
 
   <app-quote-list [submissionId]="submissionId()" (opened)="openQuote($event)" />
+  @if (restoreError()) {
+    <p class="error-message" role="alert">Prethodno odabrana ponuda nije dostupna. Odaberi ponudu iz liste.</p>
+  }
 
   @if (saveState.kind === 'idle' && store.selected(); as selection) {
     @for (selectedQuote of [selection.quote]; track selectedQuote.id) {
@@ -156,7 +159,7 @@
                     @if (row.status !== 'saving') {
                       <button type="button" [attr.aria-pressed]="store.activeOption()?.id === row.option.id"
                         [attr.aria-label]="'Prikaži kontrole za opciju #' + row.option.id"
-                        (click)="store.chooseOption(row.option.id)">
+                        (click)="chooseOption(selection.quote.id, row.option.id)">
                         Kontrole
                       </button>
                     }
@@ -197,6 +200,8 @@
             [optionId]="option.id" [optionLimit]="option.limit" (statusRefreshed)="bindCheck.refreshIfChecked()" />
           <app-quote-bind-check #bindCheck [submissionId]="selection.quote.submissionId"
             [quoteId]="selection.quote.id" [quoteOptionId]="option.id" />
+          <app-quote-bind-request [submissionId]="selection.quote.submissionId"
+            [quoteId]="selection.quote.id" [optionId]="option.id" />
         }
       }
     </div>

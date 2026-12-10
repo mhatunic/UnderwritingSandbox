@@ -31,6 +31,13 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
         context.BindRequests.AsNoTracking()
             .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
 
+    public Task<BindRequest?> FindLatestForOptionAsync(int optionId, CancellationToken cancellationToken) =>
+        context.BindRequests.AsNoTracking()
+            .Where(request => request.QuoteOptionId == optionId)
+            .OrderByDescending(request => request.RequestedAt)
+            .ThenByDescending(request => request.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<BindRequest?> FindForUpdateAsync(int requestId, CancellationToken cancellationToken) =>
         context.BindRequests.AsTracking()
             .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);

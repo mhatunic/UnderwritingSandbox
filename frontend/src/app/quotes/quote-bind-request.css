@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  margin-top: 12px;
+}
+
+.bind-request-panel {
+  padding: 12px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f5f8fc;
+}
+
+.bind-request-header,
+.bind-request-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.bind-request-header {
+  justify-content: space-between;
+}
+
+.bind-request-header h4 {
+  margin: 0;
+  color: #243b53;
+}
+
+.bind-request-panel button {
+  padding: 8px 12px;
+  font-size: 0.875rem;
+}
+
+.bind-request-status,
+.bind-request-reasons,
+.bind-request-panel .error-message {
+  margin: 8px 0 0;
+}
+
+.bind-request-pending {
+  color: #1d4f9c;
+  background: #eaf2ff;
+}
+
+.bind-request-reasons {
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+.bind-request-reload {
+  margin-top: 8px;
+}

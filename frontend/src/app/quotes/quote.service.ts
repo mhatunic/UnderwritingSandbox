@@ -93,6 +93,10 @@ export class QuoteService {
     return this.http.post<QuoteOption>(`/api/submissions/${submissionId}/quotes/${quoteId}/options`, request);
   }
 
+  get(submissionId: number, quoteId: number): Observable<Quote> {
+    return this.http.get<Quote>(`/api/submissions/${submissionId}/quotes/${quoteId}`);
+  }
+
   listForSubmission(submissionId: number): Observable<QuoteListItem[]> {
     return this.http.get<QuoteListItem[]>(`/api/submissions/${submissionId}/quotes`);
   }
