@@ -184,3 +184,5 @@ if (app.Services.GetRequiredService<IOptions<BindRabbitMqOptions>>().Value.Enabl
     app.MapBindDeadLetterEndpoints();
 
 app.Run();
+
+public partial class Program { }
