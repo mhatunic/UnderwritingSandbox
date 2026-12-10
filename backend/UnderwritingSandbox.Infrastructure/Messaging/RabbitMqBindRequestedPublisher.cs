@@ -1,18 +1,16 @@
-using System.Text.Json;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
-using UnderwritingSandbox.Application.Binds;
 
 namespace UnderwritingSandbox.Infrastructure.Messaging;
 
 public sealed class RabbitMqBindRequestedPublisher(BindRabbitMqConnection connections,
-    ILogger<RabbitMqBindRequestedPublisher> logger) : IBindRequestedPublisher
+    ILogger<RabbitMqBindRequestedPublisher> logger)
 {
     private static readonly TimeSpan PublishTimeout = TimeSpan.FromSeconds(5);
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<bool> TryPublishAsync(BindRequested message, CancellationToken cancellationToken)
+    public async Task<bool> TryPublishAsync(BindOutboxMessage message, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(PublishTimeout);
@@ -28,10 +26,10 @@ public sealed class RabbitMqBindRequestedPublisher(BindRabbitMqConnection connec
             {
                 Persistent = true,
                 ContentType = "application/json",
-                MessageId = message.GetMessageId()
+                MessageId = message.MessageId
             };
             await channel.BasicPublishAsync(BindRabbitMqTopology.Exchange, BindRabbitMqTopology.RequestedRoutingKey,
-                mandatory: true, basicProperties: properties, body: JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions),
+                mandatory: true, basicProperties: properties, body: Encoding.UTF8.GetBytes(message.Payload),
                 cancellationToken: timeout.Token);
             return true;
         }

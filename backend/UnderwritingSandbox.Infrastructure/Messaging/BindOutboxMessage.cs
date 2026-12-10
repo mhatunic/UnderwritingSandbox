@@ -24,4 +24,7 @@ public sealed class BindOutboxMessage
         Payload = payload;
         CreatedAt = createdAt.ToUniversalTime();
     }
+
+    public void MarkPublished(DateTimeOffset publishedAt) =>
+        PublishedAt = publishedAt.ToUniversalTime();
 }
