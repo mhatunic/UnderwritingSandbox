@@ -4,5 +4,6 @@ public enum BindRequestStatus
 {
     Requested,
     Bound,
-    Rejected
+    Rejected,
+    Checking
 }

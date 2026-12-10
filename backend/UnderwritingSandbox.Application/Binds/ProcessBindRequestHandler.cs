@@ -8,7 +8,7 @@ using UnderwritingSandbox.Domain.Controls;
 namespace UnderwritingSandbox.Application.Binds;
 
 public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuoteRepository quotes,
-    ISubmissionRepository submissions, ControlsEngine controls, TimeProvider timeProvider,
+    ISubmissionRepository submissions, ControlsEngine controls,
     ILogger<ProcessBindRequestHandler> logger)
 {
     public async Task HandleAsync(BindRequested message, string messageId, string brokerRegion,
@@ -20,6 +20,9 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
             return;
         }
 
+        if (await requests.TryRejectExpiredAsync(message.BindRequestId, cancellationToken))
+            return;
+
         var request = await requests.FindForUpdateAsync(message.BindRequestId, cancellationToken);
         if (request is null)
         {
@@ -27,14 +30,18 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
             return;
         }
 
-        if (request.Status != BindRequestStatus.Requested)
+        if (request.Status == BindRequestStatus.Requested)
+        {
+            request.StartChecking();
+            if (!await requests.TrySaveCheckingAsync(request, cancellationToken))
+                return;
+        }
+
+        if (request.Status != BindRequestStatus.Checking)
             return;
 
         var reasons = await EvaluateAsync(request.QuoteOptionId, brokerRegion, cancellationToken);
-        var completedAt = timeProvider.GetUtcNow();
-        request.Complete(completedAt, reasons);
-        var policy = request.Status == BindRequestStatus.Bound ? new Policy(request.Id, completedAt) : null;
-        if (!await requests.TrySaveOutcomeAsync(request, messageId, policy, cancellationToken))
+        if (!await requests.TrySaveOutcomeAsync(request, messageId, reasons, cancellationToken))
             logger.LogInformation("Bind request {BindRequestId} was already completed during processing.", request.Id);
     }
 

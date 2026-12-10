@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
+import { QuoteBindRequest } from './quote-bind-request';
 import { QuoteBindCheck } from './quote-bind-check';
 import { QuoteAuthority } from './quote-authority';
 import { QuoteList } from './quote-list';
@@ -20,19 +22,22 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteAuthority, QuoteList],
+  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteBindRequest, QuoteAuthority, QuoteList],
   providers: [QuoteStore],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
 })
-export class CreateQuote {
+export class CreateQuote implements OnInit {
   private readonly quoteService = inject(QuoteService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly store = inject(QuoteStore);
 
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
   protected readonly state = signal<SaveState>({ kind: 'idle' });
+  protected readonly restoreError = signal(false);
   protected readonly overrideState = signal<OverrideState>({ kind: 'closed' });
   protected readonly overrideCommentMaxLength = 500;
   protected readonly overrideForm = new FormGroup({
@@ -73,6 +78,24 @@ export class CreateQuote {
     });
   }
 
+  ngOnInit(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const quoteId = Number(params.get('quote'));
+    const optionId = Number(params.get('option'));
+    if (!Number.isSafeInteger(quoteId) || quoteId <= 0) return;
+
+    this.quoteService.get(this.submissionId(), quoteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: quote => {
+        if (this.store.selected() || this.state().kind === 'saving') return;
+        this.store.open(quote);
+        if (quote.options.some(option => option.id === optionId)) this.store.chooseOption(optionId);
+      },
+      error: () => {
+        if (!this.store.selected()) this.restoreError.set(true);
+      },
+    });
+  }
+
   protected submit(): void {
     if (this.blockedReason() || this.state().kind === 'saving' || this.overrideState().kind === 'saving') return;
     if (this.form.invalid) {
@@ -90,6 +113,7 @@ export class CreateQuote {
           this.optionForm.reset();
           this.state.set({ kind: 'idle' });
           this.store.recordSaved(quote, 'create');
+          this.rememberSelection(quote.id);
         },
         error: (error: HttpErrorResponse) => this.showSaveError(error),
       });
@@ -101,6 +125,22 @@ export class CreateQuote {
     this.state.set({ kind: 'idle' });
     if (this.store.selected()?.quote.id !== quote.id) this.optionForm.reset();
     this.store.open(quote);
+    this.rememberSelection(quote.id);
+  }
+
+  protected chooseOption(quoteId: number, optionId: number): void {
+    this.store.chooseOption(optionId);
+    this.rememberSelection(quoteId);
+  }
+
+  private rememberSelection(quoteId: number): void {
+    this.restoreError.set(false);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { quote: quoteId, option: this.store.activeOption()?.id ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected addOption(quote: Quote): void {

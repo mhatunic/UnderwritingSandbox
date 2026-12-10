@@ -1,0 +1,35 @@
+<section class="bind-request-panel" aria-label="Bind zahtjev">
+  <div class="bind-request-header">
+    <h4>Bind zahtjev za opciju #{{ optionId() }}</h4>
+    <button type="button" (click)="submit()" [disabled]="!canRequest()">
+      {{ submitting() ? 'Šaljem zahtjev…' : 'Zatraži Bind' }}
+    </button>
+  </div>
+
+  <div aria-live="polite">
+    @if (request(); as current) {
+      <p class="bind-request-status">
+        <span>Zahtjev #{{ current.requestId }}</span>
+        <span class="control-badge" [class.bind-request-pending]="current.status === 'Requested'"
+          [class.control-amber]="current.status === 'Checking'" [class.control-passed]="current.status === 'Bound'"
+          [class.control-failed]="current.status === 'Rejected'">{{ labels[current.status] }}</span>
+      </p>
+      @if (current.rejectionReasons.length > 0) {
+        <ul class="bind-request-reasons">
+          @for (reason of current.rejectionReasons; track $index) {
+            <li>{{ reason }}</li>
+          }
+        </ul>
+      }
+    } @else if (loading()) {
+      <p class="bind-request-status">Učitavam status…</p>
+    }
+  </div>
+
+  @if (error(); as message) {
+    <p class="error-message" role="alert">{{ message }}</p>
+  }
+  @if (loadFailed()) {
+    <button type="button" class="bind-request-reload" (click)="reload()">Osvježi status</button>
+  }
+</section>

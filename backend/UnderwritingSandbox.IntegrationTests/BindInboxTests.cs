@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Binds;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Domain.Binds;
@@ -44,11 +45,19 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
     }
 
     [Fact]
-    public async Task FailedPolicyInsertRollsBackOutcomeAndInboxSoRedeliveryCanComplete()
+    public async Task FailedPolicyInsertLeavesCheckingAndRedeliveryCanComplete()
     {
         var message = await CreateRequestAsync();
         var messageId = $"bind-requested:{message.BindRequestId}";
-        var control = new PassingControl();
+        var control = new PassingControl(beforeResult: async () =>
+        {
+            await using var observer = database.CreateContext();
+            var status = await observer.BindRequests
+                .Where(row => row.Id == message.BindRequestId)
+                .Select(row => row.Status)
+                .SingleAsync();
+            Assert.Equal(BindRequestStatus.Checking, status);
+        });
 
         await using var context = database.CreateContext();
         await context.Database.ExecuteSqlRawAsync("""
@@ -59,7 +68,7 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
             await Assert.ThrowsAsync<DbUpdateException>(() => DeliverAsync(message, messageId, control));
 
             var request = await context.BindRequests.AsNoTracking().SingleAsync(row => row.Id == message.BindRequestId);
-            Assert.Equal(BindRequestStatus.Requested, request.Status);
+            Assert.Equal(BindRequestStatus.Checking, request.Status);
             Assert.Null(request.CompletedAt);
             Assert.False(await context.Policies.AnyAsync(policy => policy.BindRequestId == message.BindRequestId));
             Assert.False(await context.InboxMessages.AnyAsync(inbox => inbox.MessageId == messageId));
@@ -73,10 +82,89 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
 
         await DeliverAsync(message, messageId, control);
 
+        Assert.Equal(2, control.Evaluations);
         await AssertBoundOnceAsync(message.BindRequestId, messageId);
     }
 
-    private async Task<BindRequested> CreateRequestAsync()
+    [Fact]
+    public async Task TimeoutSweepRejectsBothActiveStatusesAndKeepsFreshRequests()
+    {
+        var clock = new TestClock();
+        var requested = await CreateRequestAsync(clock.GetUtcNow());
+        var checking = await CreateRequestAsync(clock.GetUtcNow());
+
+        await using var context = database.CreateContext();
+        var store = new EfBindRequestStore(context, clock, Options.Create(new BindProcessingOptions()));
+        var request = await store.FindForUpdateAsync(checking.BindRequestId, CancellationToken.None)
+            ?? throw new InvalidOperationException("Test Bind request is missing.");
+        request.StartChecking();
+        await store.TrySaveCheckingAsync(request, CancellationToken.None);
+
+        clock.Advance(TimeSpan.FromSeconds(60));
+        var fresh = await CreateRequestAsync(clock.GetUtcNow());
+
+        Assert.Equal(2, await store.RejectExpiredAsync(CancellationToken.None));
+        await AssertTimedOutAsync(requested.BindRequestId);
+        await AssertTimedOutAsync(checking.BindRequestId);
+        Assert.Equal(BindRequestStatus.Requested,
+            (await store.FindAsync(fresh.BindRequestId, CancellationToken.None))?.Status);
+    }
+
+    [Fact]
+    public async Task ExpiredDeliveryStopsBeforeEvaluatingControls()
+    {
+        var clock = new TestClock();
+        var message = await CreateRequestAsync(clock.GetUtcNow());
+        var control = new PassingControl();
+        clock.Advance(TimeSpan.FromSeconds(60));
+
+        await DeliverAsync(message, message.GetMessageId(), control, clock);
+
+        Assert.Equal(0, control.Evaluations);
+        await AssertTimedOutAsync(message.BindRequestId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PassingControlsAtDeadlineCannotIssuePolicy(bool runTimeoutSweep)
+    {
+        var clock = new TestClock();
+        var message = await CreateRequestAsync(clock.GetUtcNow());
+        var rejectedBySweep = 0;
+        var control = new PassingControl(beforeResult: async () =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(60));
+            if (runTimeoutSweep)
+            {
+                await using var context = database.CreateContext();
+                var store = new EfBindRequestStore(context, clock, Options.Create(new BindProcessingOptions()));
+                rejectedBySweep = await store.RejectExpiredAsync(CancellationToken.None);
+            }
+        });
+
+        await DeliverAsync(message, message.GetMessageId(), control, clock);
+
+        Assert.Equal(1, control.Evaluations);
+        Assert.Equal(runTimeoutSweep ? 1 : 0, rejectedBySweep);
+        await AssertTimedOutAsync(message.BindRequestId);
+        await using var observer = database.CreateContext();
+        Assert.Equal(!runTimeoutSweep,
+            await observer.InboxMessages.AnyAsync(row => row.MessageId == message.GetMessageId()));
+    }
+
+    private async Task AssertTimedOutAsync(int requestId)
+    {
+        await using var context = database.CreateContext();
+        var request = await context.BindRequests.SingleAsync(row => row.Id == requestId);
+
+        Assert.Equal(BindRequestStatus.Rejected, request.Status);
+        Assert.Equal(BindRequest.TimeoutReason, Assert.Single(request.RejectionReasons));
+        Assert.NotNull(request.CompletedAt);
+        Assert.False(await context.Policies.AnyAsync(policy => policy.BindRequestId == requestId));
+    }
+
+    private async Task<BindRequested> CreateRequestAsync(DateTimeOffset? requestedAt = null)
     {
         await using var context = database.CreateContext();
         var submission = new Submission(new Broker("Test broker"), new Insured("Test insured"),
@@ -88,18 +176,21 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
         context.Quotes.Add(quote);
         await context.SaveChangesAsync();
 
-        var request = new BindRequest(quote.Options[0].Id, TimeProvider.System.GetUtcNow());
+        var request = new BindRequest(quote.Options[0].Id, requestedAt ?? TimeProvider.System.GetUtcNow());
         context.BindRequests.Add(request);
         await context.SaveChangesAsync();
         return new BindRequested(request.Id);
     }
 
-    private async Task DeliverAsync(BindRequested message, string messageId, PassingControl control)
+    private async Task DeliverAsync(BindRequested message, string messageId, PassingControl control,
+        TimeProvider? timeProvider = null)
     {
         await using var context = database.CreateContext();
-        var handler = new ProcessBindRequestHandler(new EfBindRequestStore(context), new EfQuoteRepository(context),
+        var store = new EfBindRequestStore(context, timeProvider ?? TimeProvider.System,
+            Options.Create(new BindProcessingOptions()));
+        var handler = new ProcessBindRequestHandler(store, new EfQuoteRepository(context),
             new EfSubmissionRepository(context), new ControlsEngine([control], NullLogger<ControlsEngine>.Instance),
-            TimeProvider.System, NullLogger<ProcessBindRequestHandler>.Instance);
+            NullLogger<ProcessBindRequestHandler>.Instance);
 
         await handler.HandleAsync(message, messageId, "EUROPE", CancellationToken.None);
     }
@@ -117,7 +208,16 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
         Assert.Equal(request.CompletedAt, inbox.ProcessedAt);
     }
 
-    private sealed class PassingControl(int requiredEvaluations = 1) : ISubmissionControl
+    private sealed class TestClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 10, 10, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan duration) => _now += duration;
+    }
+
+    private sealed class PassingControl(int requiredEvaluations = 1, Func<Task>? beforeResult = null) : ISubmissionControl
     {
         private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _evaluations;
@@ -131,6 +231,9 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
                 _ready.TrySetResult();
 
             await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            if (beforeResult is not null)
+                await beforeResult();
+
             return [new(new ControlResult(ControlStatus.Passed, "Test control passed."))];
         }
     }

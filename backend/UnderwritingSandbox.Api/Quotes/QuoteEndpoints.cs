@@ -36,6 +36,13 @@ internal static class QuoteEndpoints
             }
         });
 
+        app.MapGet("/submissions/{submissionId:int}/quotes/{quoteId:int}", async Task<IResult> (
+            int submissionId, int quoteId, IQuoteRepository quotes, CancellationToken cancellationToken) =>
+        {
+            var quote = await quotes.FindAsync(submissionId, quoteId, cancellationToken);
+            return quote is null ? Results.NotFound() : Results.Ok(ToResponse(quote));
+        });
+
         app.MapPost("/submissions/{submissionId:int}/quotes", async Task<IResult> (
             int submissionId, CreateQuoteRequest request,
             Mediator<CreateQuoteCommand, CreateQuoteResult> mediator, CancellationToken cancellationToken) =>

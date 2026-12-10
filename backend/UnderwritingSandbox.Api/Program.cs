@@ -46,6 +46,11 @@ builder.Services.AddScoped<IBindRequestStore, EfBindRequestStore>();
 builder.Services.AddScoped<RequestBindHandler>();
 builder.Services.AddScoped<ProcessBindRequestHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<BindProcessingOptions>()
+    .BindConfiguration(BindProcessingOptions.SectionName)
+    .Validate(options => options.TimeoutSeconds > 0, "BindProcessing:TimeoutSeconds must be positive.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<BindTimeoutWorker>();
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
 builder.Services.AddSingleton<BindRabbitMqConnection>();
 builder.Services.AddSingleton<BindDeadLetterReplay>();
