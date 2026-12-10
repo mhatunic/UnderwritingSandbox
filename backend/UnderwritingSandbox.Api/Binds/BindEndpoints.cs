@@ -20,12 +20,6 @@ internal static class BindEndpoints
                     {
                         message = "Quote opcija nije pronađena za ovaj submission i quote."
                     }),
-                    RequestBindResult.PublishUnconfirmed unconfirmed => Results.Json(new
-                    {
-                        requestId = unconfirmed.Request.Id,
-                        statusUrl = StatusPath(unconfirmed.Request.Id),
-                        message = "Bind zahtjev je spremljen, ali RabbitMQ nije potvrdio objavu. Provjeri status zahtjeva."
-                    }, statusCode: StatusCodes.Status503ServiceUnavailable),
                     _ => throw new InvalidOperationException("Unknown bind request result.")
                 };
             });

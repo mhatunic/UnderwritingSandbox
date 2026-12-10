@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using UnderwritingSandbox.Application.Binds;
@@ -9,10 +10,20 @@ namespace UnderwritingSandbox.Infrastructure.Binds;
 
 public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindRequestStore
 {
-    public async Task AddAsync(BindRequest request, CancellationToken cancellationToken)
+    public async Task AddWithOutboxAsync(BindRequest request, CancellationToken cancellationToken)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
         context.BindRequests.Add(request);
+        // The first save populates the database-generated ID needed by BindRequested.
         await context.SaveChangesAsync(cancellationToken);
+
+        var message = new BindRequested(request.Id);
+        var payload = JsonSerializer.Serialize(message, JsonSerializerOptions.Web);
+        context.OutboxMessages.Add(new BindOutboxMessage(message.GetMessageId(), request.Id, payload, request.RequestedAt));
+        await context.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public Task<BindRequest?> FindAsync(int requestId, CancellationToken cancellationToken) =>

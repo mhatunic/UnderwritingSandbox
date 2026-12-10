@@ -16,6 +16,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<BindRequest> BindRequests => Set<BindRequest>();
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+    public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
     public DbSet<AuthorityReferral> AuthorityReferrals => Set<AuthorityReferral>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
@@ -120,6 +121,18 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Property(message => message.MessageId).HasMaxLength(InboxMessage.MaxMessageIdLength);
             entity.HasOne<BindRequest>().WithMany().HasForeignKey(message => message.BindRequestId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BindOutboxMessage>(entity =>
+        {
+            entity.ToTable("OutboxMessages");
+            entity.HasKey(message => message.MessageId);
+            entity.Property(message => message.MessageId).HasMaxLength(BindOutboxMessage.MaxMessageIdLength);
+            entity.Property(message => message.Payload).HasColumnType("jsonb");
+            entity.HasOne<BindRequest>().WithOne().HasForeignKey<BindOutboxMessage>(message => message.BindRequestId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(message => new { message.CreatedAt, message.MessageId })
+                .HasFilter("\"PublishedAt\" IS NULL");
         });
 
         modelBuilder.Entity<AuthorityReferral>(entity =>

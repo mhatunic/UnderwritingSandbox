@@ -390,6 +390,36 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Submissions", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.BindOutboxMessage", b =>
+                {
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("BindRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("BindRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedAt", "MessageId")
+                        .HasFilter("\"PublishedAt\" IS NULL");
+
+                    b.ToTable("OutboxMessages", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.InboxMessage", b =>
                 {
                     b.Property<string>("MessageId")
@@ -518,6 +548,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Navigation("Broker");
 
                     b.Navigation("Insured");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.BindOutboxMessage", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Binds.BindRequest", null)
+                        .WithOne()
+                        .HasForeignKey("UnderwritingSandbox.Infrastructure.Messaging.BindOutboxMessage", "BindRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.InboxMessage", b =>

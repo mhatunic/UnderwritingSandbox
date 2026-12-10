@@ -1,8 +1,6 @@
 namespace UnderwritingSandbox.Application.Binds;
 
-public sealed record BindRequested(int BindRequestId);
-
-public interface IBindRequestedPublisher
+public sealed record BindRequested(int BindRequestId)
 {
-    Task<bool> TryPublishAsync(BindRequested message, CancellationToken cancellationToken);
+    public string GetMessageId() => $"bind-requested:{BindRequestId}";
 }

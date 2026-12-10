@@ -49,7 +49,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
 builder.Services.AddSingleton<BindRabbitMqConnection>();
 builder.Services.AddSingleton<BindDeadLetterReplay>();
-builder.Services.AddSingleton<IBindRequestedPublisher, RabbitMqBindRequestedPublisher>();
+builder.Services.AddSingleton<RabbitMqBindRequestedPublisher>();
+builder.Services.AddScoped<BindOutboxDispatch>();
+builder.Services.AddHostedService<BindOutboxDispatcher>();
 builder.Services.AddHostedService(services => new BindRequestWorker(
     services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
     services.GetRequiredService<ILogger<BindRequestWorker>>(), brokerCheckRegion));
