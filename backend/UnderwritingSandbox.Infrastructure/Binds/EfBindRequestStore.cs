@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Binds;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Infrastructure.Messaging;
@@ -8,7 +8,8 @@ using UnderwritingSandbox.Infrastructure.Persistence;
 
 namespace UnderwritingSandbox.Infrastructure.Binds;
 
-public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindRequestStore
+public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvider timeProvider,
+    IOptions<BindProcessingOptions> options) : IBindRequestStore
 {
     public async Task AddWithOutboxAsync(BindRequest request, CancellationToken cancellationToken)
     {
@@ -53,34 +54,53 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context) : IBindReq
         }
     }
 
-    public async Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, Policy? policy,
-        CancellationToken cancellationToken)
+    public async Task<bool> TryRejectExpiredAsync(int requestId, CancellationToken cancellationToken) =>
+        await RejectExpiredAsync(context.BindRequests.Where(request => request.Id == requestId), cancellationToken) > 0;
+
+    public Task<int> RejectExpiredAsync(CancellationToken cancellationToken) =>
+        RejectExpiredAsync(context.BindRequests, cancellationToken);
+
+    private Task<int> RejectExpiredAsync(IQueryable<BindRequest> requests, CancellationToken cancellationToken)
     {
-        var completedAt = request.CompletedAt ?? throw new InvalidOperationException("The Bind request must be completed.");
+        var now = timeProvider.GetUtcNow();
+        var cutoff = now - options.Value.Timeout;
+
+        return requests
+            .Where(request => (request.Status == BindRequestStatus.Requested || request.Status == BindRequestStatus.Checking)
+                && request.RequestedAt <= cutoff)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(request => request.Status, BindRequestStatus.Rejected)
+                .SetProperty(request => request.CompletedAt, now)
+                .SetProperty(request => request.RejectionReasons, new[] { BindRequest.TimeoutReason }), cancellationToken);
+    }
+
+    public async Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId,
+        IReadOnlyList<string> rejectionReasons, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        // Read the current database status under a row lock before deciding whether to issue a policy.
+        var statuses = await context.Database.SqlQuery<string>($"""
+            SELECT "Status" AS "Value"
+            FROM "BindRequests"
+            WHERE "Id" = {request.Id}
+            FOR UPDATE
+            """).ToListAsync(cancellationToken);
+        if (statuses.SingleOrDefault() != nameof(BindRequestStatus.Checking))
+            return false;
+
+        var completedAt = timeProvider.GetUtcNow();
+        if (request.RequestedAt <= completedAt - options.Value.Timeout)
+            request.RejectAsTimedOut(completedAt);
+        else
+            request.Complete(completedAt, rejectionReasons);
+
         context.InboxMessages.Add(new InboxMessage(messageId, request.Id, completedAt));
-        if (policy is not null)
-            context.Policies.Add(policy);
+        if (request.Status == BindRequestStatus.Bound)
+            context.Policies.Add(new Policy(request.Id, completedAt));
 
-        try
-        {
-            // EF saves the tracked Bind request, inbox entry and optional policy atomically.
-            await context.SaveChangesAsync(cancellationToken);
-            return true;
-        }
-        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException ||
-            exception.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: "PK_InboxMessages" or "IX_Policies_BindRequestId"
-            })
-        {
-            // Query PostgreSQL after rollback, rather than trusting the failed scope's tracked state.
-            var alreadyCompleted = await context.BindRequests.AnyAsync(stored => stored.Id == request.Id &&
-                (stored.Status == BindRequestStatus.Bound || stored.Status == BindRequestStatus.Rejected), cancellationToken);
-            if (alreadyCompleted)
-                return false;
-
-            throw;
-        }
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 }

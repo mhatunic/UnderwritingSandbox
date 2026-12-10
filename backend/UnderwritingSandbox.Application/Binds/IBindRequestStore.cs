@@ -9,6 +9,8 @@ public interface IBindRequestStore
     Task<BindRequest?> FindForUpdateAsync(int requestId, CancellationToken cancellationToken);
     Task<bool> HasProcessedMessageAsync(string messageId, CancellationToken cancellationToken);
     Task<bool> TrySaveCheckingAsync(BindRequest request, CancellationToken cancellationToken);
-    Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, Policy? policy,
+    Task<bool> TryRejectExpiredAsync(int requestId, CancellationToken cancellationToken);
+    Task<int> RejectExpiredAsync(CancellationToken cancellationToken);
+    Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, IReadOnlyList<string> rejectionReasons,
         CancellationToken cancellationToken);
 }
