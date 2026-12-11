@@ -29,8 +29,29 @@ jobs:
       - name: Build backend
         run: dotnet build backend/UnderwritingSandbox.sln --configuration Release --no-restore
 
-      - name: Run backend tests
-        run: dotnet test backend/UnderwritingSandbox.sln --configuration Release --no-build
+      - name: Run backend tests with coverage
+        run: |
+          dotnet test backend/UnderwritingSandbox.sln --configuration Release --no-build \
+            --collect "XPlat Code Coverage" \
+            --results-directory "$RUNNER_TEMP/backend-test-results"
+
+      - name: Generate backend coverage report
+        run: |
+          dotnet tool install dotnet-reportgenerator-globaltool --version 5.5.11 \
+            --tool-path "$RUNNER_TEMP/coverage-tools"
+          "$RUNNER_TEMP/coverage-tools/reportgenerator" \
+            "-reports:$RUNNER_TEMP/backend-test-results/**/coverage.cobertura.xml" \
+            "-targetdir:$RUNNER_TEMP/backend-coverage" \
+            "-assemblyfilters:+UnderwritingSandbox.*;-UnderwritingSandbox.*Tests" \
+            "-reporttypes:MarkdownSummaryGithub;Html"
+          cat "$RUNNER_TEMP/backend-coverage/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backend coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: ${{ runner.temp }}/backend-coverage
+          if-no-files-found: error
 
   frontend:
     name: Angular build
