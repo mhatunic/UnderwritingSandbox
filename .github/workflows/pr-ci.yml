@@ -54,7 +54,7 @@ jobs:
           if-no-files-found: error
 
   frontend:
-    name: Angular build
+    name: Angular lint and build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -75,6 +75,26 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Run Angular lint
+        run: |
+          lint_log="$RUNNER_TEMP/angular-lint.log"
+          lint_status=0
+          npm run lint > "$lint_log" 2>&1 || lint_status=$?
+          cat "$lint_log"
+
+          {
+            echo '## Angular lint'
+            if [ "$lint_status" -eq 0 ]; then
+              echo '**Passed**'
+            else
+              echo "**Failed** (exit code $lint_status)"
+            fi
+            echo
+            sed 's/^/    /' "$lint_log"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$lint_status"
 
       - name: Build Angular
         run: npm run build
