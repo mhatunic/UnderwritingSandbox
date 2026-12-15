@@ -1,8 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { Submission } from './submission';
 import { SubmissionControlCheck, SubmissionControls } from './submission-controls';
@@ -10,6 +11,7 @@ import { SubmissionService } from './submission.service';
 import { RiskLocationEditor } from './risk-location-editor';
 import { SanctionsReviewState } from './sanctions-hit';
 import { SanctionsReview } from './sanctions-review';
+import { BindRequest } from '../quotes/bind-request.service';
 import { CreateQuote } from '../quotes/create-quote';
 
 type DetailState =
@@ -26,7 +28,7 @@ type DetailState =
 
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, RiskLocationEditor, SanctionsReview, CreateQuote],
+  imports: [RouterLink, NgTemplateOutlet, RiskLocationEditor, SanctionsReview, CreateQuote],
   templateUrl: './submission-detail.html',
   styleUrls: ['../app.css', './submission-detail.css'],
 })
@@ -36,6 +38,29 @@ export class SubmissionDetailPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly refreshRequested = new Subject<void>();
   protected readonly state = signal<DetailState>({ kind: 'loading' });
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly phase = computed(() => {
+    const phase = this.params().get('phase');
+    return phase === 'quotes' || phase === 'bind' ? phase : 'overview';
+  });
+  protected readonly quoteBlockedReason = computed(() => {
+    const detail = this.state();
+    if (detail.kind !== 'success' || !detail.controls)
+      return 'Quote kontrole nisu dostupne. Osvježi provjere pa pokušaj ponovo.';
+    return detail.controls.overallStatus === 'Failed'
+      ? 'Ponuda je blokirana. Prvo riješi kontrole sa statusom Failed.'
+      : null;
+  });
+  protected readonly bindRequest = signal<BindRequest | null>(null);
+  protected readonly bindStatus = computed(() => {
+    if (!this.query().has('option')) return 'Odaberi opciju';
+    const request = this.bindRequest();
+    if (!request || request.quoteOptionId !== Number(this.query().get('option')))
+      return 'Provjera i zahtjev po opciji';
+    return { Requested: 'Zahtjev zaprimljen', Checking: 'Kontrole u toku', Bound: 'Polisa izdata',
+      Rejected: 'Zahtjev odbijen' }[request.status];
+  });
   protected readonly editingLocations = signal(false);
   protected readonly ragLabels: Record<SubmissionControlCheck['status'], string> = {
     Passed: 'Green',
@@ -47,8 +72,6 @@ export class SubmissionDetailPage implements OnInit {
     const detail = this.state();
     return detail.kind === 'success' ? detail.controls?.checks ?? [] : [];
   });
-  protected readonly submissionChecks = computed(() =>
-    this.checks().filter((check) => check.riskLocationId == null));
   protected readonly locationChecks = computed(() => {
     const byLocation = new Map<number, SubmissionControlCheck[]>();
     for (const check of this.checks()) {
@@ -63,9 +86,11 @@ export class SubmissionDetailPage implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.pipe(
-      switchMap((params): Observable<DetailState> => {
+      map(params => params.get('id')),
+      distinctUntilChanged(),
+      switchMap((rawId): Observable<DetailState> => {
         this.editingLocations.set(false);
-        const rawId = params.get('id');
+        this.bindRequest.set(null);
         const id = Number(rawId);
         if (rawId === null || !/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0) {
           return of({ kind: 'not-found' });

@@ -26,6 +26,12 @@
     }
   </div>
 
+  @if (blockedReason(); as reason) {
+    @if (!request() || request()?.status === 'Rejected') {
+      <p class="error-message">{{ reason }}</p>
+    }
+  }
+
   @if (error(); as message) {
     <p class="error-message" role="alert">{{ message }}</p>
   }

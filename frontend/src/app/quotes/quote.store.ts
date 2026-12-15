@@ -80,6 +80,11 @@ export class QuoteStore {
     this.refreshRequested.next(submissionId);
   }
 
+  close(): void {
+    this.selectedQuote.set(null);
+    this.chosenOptionId.set(null);
+  }
+
   open(quote: Quote): void {
     if (this.selectedQuote()?.quote.id !== quote.id) this.chosenOptionId.set(null);
     this.selectedQuote.set({ quote: this.pending.get(quote.id)?.quote ?? quote, created: false });

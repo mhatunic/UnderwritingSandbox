@@ -24,7 +24,7 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
         context.OutboxMessages.Add(new BindOutboxMessage(message.GetMessageId(), request.Id, payload, request.RequestedAt));
         await context.SaveChangesAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken); 
     }
 
     public Task<BindRequest?> FindAsync(int requestId, CancellationToken cancellationToken) =>

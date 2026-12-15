@@ -44,152 +44,232 @@
       </div>
     </dl>
 
-    @let quoteStatus = detail.controls?.overallStatus;
-    <app-create-quote [submissionId]="detail.submission.id"
-      [blockedReason]="!quoteStatus ? 'Quote kontrole nisu dostupne. Osvježi stranicu i pokušaj ponovo.'
-        : quoteStatus === 'Failed' ? 'Quote je blokiran. Pregledaj kontrole sa statusom Failed ispod.'
-        : null" />
-
-    <div class="detail-locations-heading">
-      <h3>Risk locations</h3>
-      @if (!editingLocations()) {
-        <button type="button" (click)="editingLocations.set(true)">Uredi lokacije</button>
-      }
-    </div>
-    @if (editingLocations()) {
-      <app-risk-location-editor [submission]="detail.submission"
-        (saved)="reloadDetail()" (reloadRequested)="reloadDetail()"
-        (cancelled)="editingLocations.set(false)" />
-    } @else if (detail.submission.riskLocations.length === 0) {
-      <p>Nema sačuvanih lokacija rizika.</p>
-    } @else {
-      <div class="table-container detail-locations-table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Naziv lokacije</th>
-              <th scope="col">Država</th>
-              <th scope="col">Provjere lokacije</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (location of detail.submission.riskLocations; track location.id) {
-              <tr>
-                <td>{{ location.name }}</td>
-                <td>{{ location.countryCode }}</td>
-                <td class="detail-location-checks">
-                  @if (locationChecks().get(location.id); as checks) {
-                    <ul>
-                      @for (check of checks; track check.code) {
-                        <li>
-                          <div class="detail-location-result">
-                            <strong>{{ check.code }}</strong>
-                            <span class="control-badge"
-                              [class.control-passed]="check.status === 'Passed'"
-                              [class.control-amber]="check.status === 'Amber'"
-                              [class.control-failed]="check.status === 'Failed'"
-                              [class.control-not-applicable]="check.status === 'NotApplicable'">
-                              {{ ragLabels[check.status] }}
-                            </span>
-                          </div>
-                          <p>{{ check.message }}</p>
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p>Rezultat provjere nije dostupan.</p>
+    @let currentPhase = phase();
+    @let blocked = quoteBlockedReason();
+    <div class="detail-workflow">
+      <section class="detail-stage" aria-labelledby="detail-stage-title">
+        @if (currentPhase === 'overview') {
+          <h3 id="detail-stage-title">Pregled submissiona</h3>
+          <div class="detail-locations-heading">
+            <h3>Risk locations</h3>
+            @if (!editingLocations()) {
+              <button type="button" (click)="editingLocations.set(true)">Uredi lokacije</button>
+            }
+          </div>
+          @if (editingLocations()) {
+            <app-risk-location-editor [submission]="detail.submission"
+              (saved)="reloadDetail()" (reloadRequested)="reloadDetail()"
+              (cancelled)="editingLocations.set(false)" />
+          } @else if (detail.submission.riskLocations.length === 0) {
+            <p>Nema sačuvanih lokacija rizika.</p>
+          } @else {
+            <div class="table-container detail-locations-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Naziv lokacije</th>
+                    <th scope="col">Država</th>
+                    <th scope="col">Provjere lokacije</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (location of detail.submission.riskLocations; track location.id) {
+                    <tr>
+                      <td>{{ location.name }}</td>
+                      <td>{{ location.countryCode }}</td>
+                      <td class="detail-location-checks">
+                        @if (locationChecks().get(location.id); as checks) {
+                          <ul>
+                            @for (check of checks; track check.code) {
+                              <li>
+                                <div class="detail-location-result">
+                                  <strong>{{ check.code }}</strong>
+                                  <span class="control-badge"
+                                    [class.control-passed]="check.status === 'Passed'"
+                                    [class.control-amber]="check.status === 'Amber'"
+                                    [class.control-failed]="check.status === 'Failed'"
+                                    [class.control-not-applicable]="check.status === 'NotApplicable'">
+                                    {{ ragLabels[check.status] }}
+                                  </span>
+                                </div>
+                                <p>{{ check.message }}</p>
+                              </li>
+                            }
+                          </ul>
+                        } @else {
+                          <p>Rezultat provjere nije dostupan.</p>
+                        }
+                      </td>
+                    </tr>
                   }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+                </tbody>
+              </table>
+            </div>
+          }
 
-    @if (detail.submission.additionalParties; as parties) {
-      <div class="detail-parties">
-        <h3>Dodatne strane</h3>
-        @if (parties.length === 0) {
-          <p>Nema sačuvanih dodatnih strana.</p>
+          @if (detail.submission.additionalParties; as parties) {
+            <div class="detail-parties">
+              <h3>Dodatne strane</h3>
+              @if (parties.length === 0) {
+                <p>Nema sačuvanih dodatnih strana.</p>
+              } @else {
+                <ul>
+                  @for (party of parties; track party.id) {
+                    <li>{{ party.name }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+
+          <section id="sanctions-review" aria-label="Sanctions pregled">
+          @if (detail.sanctionsReview; as review) {
+            <app-sanctions-review [submissionId]="detail.submission.id" [review]="review" (saved)="reloadDetail()" />
+          } @else {
+            <p class="error-message">Nije moguće učitati sanctions podudaranja.</p>
+          }
+
+          </section>
+
+          <div class="detail-nbi-check">
+            <h4>NBI provjera klijenta</h4>
+            @if (detail.nbiCustomerCheck; as check) {
+              <span class="control-badge"
+                [class.control-passed]="check.status === 'Passed'"
+                [class.control-amber]="check.status === 'Amber'"
+                [class.control-failed]="check.status === 'Failed'"
+                [class.control-not-applicable]="check.status === 'NotApplicable'">
+                {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
+              </span>
+              <p>{{ check.message }}</p>
+            } @else {
+              <p class="error-message">Nije moguće učitati NBI provjeru klijenta.</p>
+            }
+          </div>
+
+          <ng-container [ngTemplateOutlet]="quoteReport" />
+          <div class="detail-next">
+            @if (blocked) {
+              <button type="button" disabled>Idi na ponude</button>
+              <p>{{ blocked }}</p>
+            } @else {
+              <a class="detail-next-link" [routerLink]="['/submissions', detail.submission.id, 'quotes']"
+                queryParamsHandling="preserve">Idi na ponude <span aria-hidden="true">→</span></a>
+            }
+          </div>
         } @else {
-          <ul>
-            @for (party of parties; track party.id) {
-              <li>{{ party.name }}</li>
-            }
-          </ul>
+          <h3 id="detail-stage-title">{{ currentPhase === 'quotes' ? 'Ponude' : 'Bind' }}</h3>
+          @if (currentPhase === 'quotes' || blocked) {
+            <ng-container [ngTemplateOutlet]="quoteReport" />
+          }
+          @if (currentPhase === 'bind') {
+            <div class="detail-stage-links">
+              <a [routerLink]="['/submissions', detail.submission.id, 'quotes']" queryParamsHandling="preserve">Nazad na ponude</a>
+              <a [routerLink]="['/submissions', detail.submission.id, 'overview']"
+                queryParamsHandling="preserve" fragment="sanctions-review">Otvori sanctions pregled</a>
+            </div>
+          }
+          <app-create-quote [submissionId]="detail.submission.id" [blockedReason]="blocked"
+            [phase]="currentPhase" (bindRequestChanged)="bindRequest.set($event)" />
         }
-      </div>
-    }
+      </section>
 
-    @if (detail.controls; as controls) {
-      <div class="detail-controls-heading">
-        <h3>Kontrole</h3>
-        <p>
-          <span>Ukupni rezultat za {{ controls.stage }}</span>
-          <span class="control-badge"
-            [class.control-passed]="controls.overallStatus === 'Passed'"
-            [class.control-amber]="controls.overallStatus === 'Amber'"
-            [class.control-failed]="controls.overallStatus === 'Failed'"
-            [class.control-not-applicable]="controls.overallStatus === 'NotApplicable'">
-            {{ controls.overallStatus === 'NotApplicable' ? 'Not applicable' : controls.overallStatus }}
-          </span>
-        </p>
-      </div>
-
-      <div class="table-container detail-controls-table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Kontrola</th>
-              <th scope="col">Rezultat</th>
-              <th scope="col">Poruka</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (check of submissionChecks(); track check.code) {
-              <tr>
-                <td>{{ check.code }}</td>
-                <td>
-                  <span class="control-badge"
-                    [class.control-passed]="check.status === 'Passed'"
-                    [class.control-amber]="check.status === 'Amber'"
-                    [class.control-failed]="check.status === 'Failed'"
-                    [class.control-not-applicable]="check.status === 'NotApplicable'">
-                    {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
-                  </span>
-                </td>
-                <td>{{ check.message }}</td>
-              </tr>
+      <nav class="detail-roadmap" aria-label="Tok obrade submissiona">
+        <h3>Tok obrade</h3>
+        <ol>
+          <li>
+            <a [routerLink]="['/submissions', detail.submission.id, 'overview']"
+              queryParamsHandling="preserve" [attr.aria-current]="currentPhase === 'overview' ? 'step' : null">
+              <span>1. Pregled</span><small>{{ detail.submission.status }}</small>
+            </a>
+          </li>
+          <li>
+            @if (blocked && currentPhase !== 'quotes') {
+              <span class="detail-step-disabled" aria-disabled="true">
+                <span>2. Ponude</span><small>{{ detail.controls?.overallStatus === 'Failed' ? 'Blokirano' : 'Provjere nedostupne' }}</small>
+              </span>
+            } @else {
+              <a [routerLink]="['/submissions', detail.submission.id, 'quotes']"
+                queryParamsHandling="preserve" [attr.aria-current]="currentPhase === 'quotes' ? 'step' : null">
+                <span>2. Ponude</span><small>Quote kontrole · {{ detail.controls?.overallStatus ?? 'Nedostupne' }}</small>
+              </a>
             }
-          </tbody>
-        </table>
-      </div>
-    } @else {
-      <div class="detail-controls-heading"><h3>Kontrole</h3></div>
-      <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
-    }
-
-    @if (detail.sanctionsReview; as review) {
-      <app-sanctions-review [submissionId]="detail.submission.id" [review]="review" (saved)="reloadDetail()" />
-    } @else {
-      <p class="error-message">Nije moguće učitati sanctions podudaranja.</p>
-    }
-
-    <div class="detail-nbi-check">
-      <h4>NBI provjera klijenta</h4>
-      @if (detail.nbiCustomerCheck; as check) {
-        <span class="control-badge"
-          [class.control-passed]="check.status === 'Passed'"
-          [class.control-amber]="check.status === 'Amber'"
-          [class.control-failed]="check.status === 'Failed'"
-          [class.control-not-applicable]="check.status === 'NotApplicable'">
-          {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
-        </span>
-        <p>{{ check.message }}</p>
-      } @else {
-        <p class="error-message">Nije moguće učitati NBI provjeru klijenta.</p>
-      }
+          </li>
+          <li>
+            @if (blocked && currentPhase !== 'bind') {
+              <span class="detail-step-disabled" aria-disabled="true">
+                <span>3. Bind</span><small>Čeka Quote kontrole</small>
+              </span>
+            } @else {
+              <a [routerLink]="['/submissions', detail.submission.id, 'bind']"
+                queryParamsHandling="preserve" [attr.aria-current]="currentPhase === 'bind' ? 'step' : null">
+                <span>3. Bind</span><small>{{ bindStatus() }}</small>
+              </a>
+            }
+          </li>
+        </ol>
+        <p class="detail-roadmap-next">
+          @if (blocked) {
+            Riješi Quote kontrole prije nastavka.
+          } @else if (currentPhase === 'overview') {
+            Sljedeće: otvori ponude.
+          } @else if (currentPhase === 'quotes') {
+            Sljedeće: odaberi opciju za Bind.
+          } @else {
+            Provjeri odabranu opciju i prati status zahtjeva.
+          }
+        </p>
+      </nav>
     </div>
+
+    <ng-template #quoteReport>
+      @if (detail.controls; as controls) {
+        <div class="detail-controls-heading">
+          <h3>Quote kontrole</h3>
+          <p>
+            <span>Ukupni rezultat za {{ controls.stage }}</span>
+            <span class="control-badge"
+              [class.control-passed]="controls.overallStatus === 'Passed'"
+              [class.control-amber]="controls.overallStatus === 'Amber'"
+              [class.control-failed]="controls.overallStatus === 'Failed'"
+              [class.control-not-applicable]="controls.overallStatus === 'NotApplicable'">
+              {{ controls.overallStatus === 'NotApplicable' ? 'Not applicable' : controls.overallStatus }}
+            </span>
+          </p>
+        </div>
+
+        <div class="table-container detail-controls-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Kontrola</th>
+                <th scope="col">Rezultat</th>
+                <th scope="col">Poruka</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (check of checks(); track $index) {
+                <tr>
+                  <td>{{ check.code }}</td>
+                  <td>
+                    <span class="control-badge"
+                      [class.control-passed]="check.status === 'Passed'"
+                      [class.control-amber]="check.status === 'Amber'"
+                      [class.control-failed]="check.status === 'Failed'"
+                      [class.control-not-applicable]="check.status === 'NotApplicable'">
+                      {{ check.status === 'NotApplicable' ? 'Not applicable' : check.status }}
+                    </span>
+                  </td>
+                  <td>{{ check.message }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="detail-controls-heading"><h3>Quote kontrole</h3></div>
+        <p class="error-message">Nije moguće učitati rezultate kontrola.</p>
+      }
+    </ng-template>
   }
 </section>

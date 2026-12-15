@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 
@@ -26,6 +26,14 @@ export class QuoteBindCheck implements OnInit {
   readonly quoteOptionId = input.required<number>();
   protected readonly state = signal<BindCheckState>({ kind: 'idle' });
 
+  readonly blockedReason = computed(() => {
+    const state = this.state();
+    if (state.kind !== 'success') return 'Sačekaj uspješnu Bind provjeru ili pokreni provjeru ponovo.';
+    return state.report.overallStatus === 'Passed'
+      ? null
+      : 'Bind je blokiran. Razriješi kontrole iznad i ponovo pokreni provjeru.';
+  });
+
   ngOnInit(): void {
     this.checkRequested.pipe(
       switchMap(() => this.submissions.getControls(
@@ -37,6 +45,7 @@ export class QuoteBindCheck implements OnInit {
       )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(state => this.state.set(state));
+    this.checkRequested.next();
   }
 
   protected check(): void {
