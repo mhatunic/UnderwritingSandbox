@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, expand, finalize, of, Subject, switchMap, tap, timeout, timer } from 'rxjs';
 
@@ -17,6 +17,8 @@ export class QuoteBindRequest implements OnInit {
   readonly submissionId = input.required<number>();
   readonly quoteId = input.required<number>();
   readonly optionId = input.required<number>();
+  readonly blockedReason = input.required<string | null>();
+  readonly requestChanged = output<BindRequest | null>();
 
   protected readonly request = signal<BindRequest | null>(null);
   protected readonly loading = signal(true);
@@ -25,7 +27,7 @@ export class QuoteBindRequest implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly canRequest = computed(() => {
     const request = this.request();
-    return !this.loading() && !this.loadFailed() && !this.submitting()
+    return !this.blockedReason() && !this.loading() && !this.loadFailed() && !this.submitting()
       && (request === null || request.status === 'Rejected');
   });
   protected readonly labels: Record<BindStatus, string> = {
@@ -50,7 +52,10 @@ export class QuoteBindRequest implements OnInit {
           : EMPTY),
       )),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(request => this.request.set(request));
+    ).subscribe(request => {
+      this.request.set(request);
+      this.requestChanged.emit(request);
+    });
 
     this.loadLatest();
   }
@@ -87,7 +92,10 @@ export class QuoteBindRequest implements OnInit {
     ).subscribe({
       next: ({ request }) => {
         if (request) this.trackRequest.next(request);
-        else this.request.set(null);
+        else {
+          this.request.set(null);
+          this.requestChanged.emit(null);
+        }
         if (this.error()) this.error.set(request
           ? null
           : 'Nema evidentiranog zahtjeva za ovu opciju. Možeš pokušati ponovo.');

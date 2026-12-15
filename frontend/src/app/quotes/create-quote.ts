@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { catchError, distinctUntilChanged, EMPTY, map, switchMap } from 'rxjs';
 
 import { CreateQuoteRequest, OverrideRateChangeRequest, Quote, QuoteService } from './quote.service';
+import { BindRequest } from './bind-request.service';
 import { QuoteBindRequest } from './quote-bind-request';
 import { QuoteBindCheck } from './quote-bind-check';
 import { QuoteAuthority } from './quote-authority';
@@ -22,7 +24,7 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe, QuoteBindCheck, QuoteBindRequest, QuoteAuthority, QuoteList],
+  imports: [ReactiveFormsModule, DecimalPipe, RouterLink, QuoteBindCheck, QuoteBindRequest, QuoteAuthority, QuoteList],
   providers: [QuoteStore],
   templateUrl: './create-quote.html',
   styleUrls: ['../app.css', './create-quote.css'],
@@ -36,6 +38,8 @@ export class CreateQuote implements OnInit {
 
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
+  readonly phase = input.required<'quotes' | 'bind'>();
+  readonly bindRequestChanged = output<BindRequest | null>();
   protected readonly state = signal<SaveState>({ kind: 'idle' });
   protected readonly restoreError = signal(false);
   protected readonly overrideState = signal<OverrideState>({ kind: 'closed' });
@@ -79,20 +83,39 @@ export class CreateQuote implements OnInit {
   }
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const quoteId = Number(params.get('quote'));
-    const optionId = Number(params.get('option'));
-    if (!Number.isSafeInteger(quoteId) || quoteId <= 0) return;
+    this.route.queryParamMap.pipe(
+      map(params => ({ quoteId: Number(params.get('quote')), optionId: Number(params.get('option')) })),
+      distinctUntilChanged((previous, current) =>
+        previous.quoteId === current.quoteId && previous.optionId === current.optionId),
+      switchMap(({ quoteId, optionId }) => {
+        this.restoreError.set(false);
+        if (!Number.isSafeInteger(quoteId) || quoteId <= 0) {
+          this.store.close();
+          return EMPTY;
+        }
 
-    this.quoteService.get(this.submissionId(), quoteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: quote => {
-        if (this.store.selected() || this.state().kind === 'saving') return;
-        this.store.open(quote);
-        if (quote.options.some(option => option.id === optionId)) this.store.chooseOption(optionId);
-      },
-      error: () => {
-        if (!this.store.selected()) this.restoreError.set(true);
-      },
+        const selected = this.store.selected()?.quote;
+        if (selected?.id === quoteId) {
+          this.store.chooseOption(optionId);
+          return EMPTY;
+        }
+
+        this.store.close();
+        this.overrideState.set({ kind: 'closed' });
+        this.optionForm.reset();
+        return this.quoteService.get(this.submissionId(), quoteId).pipe(
+          map(quote => ({ quote, optionId })),
+          catchError(() => {
+            this.restoreError.set(true);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ quote, optionId }) => {
+      if (this.store.selected() || this.state().kind === 'saving') return;
+      this.store.open(quote);
+      this.store.chooseOption(optionId);
     });
   }
 
@@ -175,7 +198,7 @@ export class CreateQuote implements OnInit {
 
   protected saveOverride(): void {
     const current = this.store.selected();
-    if (!current || this.overrideState().kind !== 'editing') return;
+    if (this.blockedReason() || !current || this.overrideState().kind !== 'editing') return;
     if (this.overrideForm.invalid) {
       this.overrideForm.markAllAsTouched();
       return;

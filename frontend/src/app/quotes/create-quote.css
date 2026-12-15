@@ -160,3 +160,24 @@ fieldset {
 .quote-confirmation .quote-option-controls-title {
   margin-top: 16px;
 }
+
+.quote-stage-next {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.quote-stage-next a {
+  display: inline-block;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #2059af;
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quote-stage-next a:hover {
+  background: #194988;
+  color: white;
+}

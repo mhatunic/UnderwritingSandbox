@@ -192,3 +192,120 @@
     padding: 10px 8px;
   }
 }
+
+.detail-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 210px);
+  gap: 24px;
+  align-items: start;
+}
+
+.detail-stage {
+  min-width: 0;
+}
+
+.detail-stage > h3 {
+  margin: 0 0 16px;
+}
+
+.detail-roadmap {
+  position: sticky;
+  top: 16px;
+  padding: 14px;
+  border: 1px solid #dbe5f0;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.detail-roadmap h3 {
+  margin: 0 0 10px;
+  font-size: .95rem;
+}
+
+.detail-roadmap ol {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.detail-roadmap a,
+.detail-step-disabled {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.detail-roadmap a {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.detail-roadmap a[aria-current="step"] {
+  background: #e4eefc;
+  color: #173e7c;
+}
+
+.detail-roadmap small {
+  color: #52667a;
+  font-weight: 400;
+}
+
+.detail-step-disabled {
+  color: #52667a;
+  background: #edf2f8;
+}
+
+.detail-next,
+.detail-stage-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 16px 0;
+}
+
+.detail-next p {
+  margin: 0;
+  color: #991b1b;
+}
+
+.detail-next-link {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #2059af;
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detail-next-link:hover {
+  background: #194988;
+  color: white;
+}
+
+@media (max-width: 900px) {
+  .detail-workflow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .detail-roadmap {
+    position: static;
+    grid-row: 1;
+  }
+
+  .detail-roadmap ol {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  }
+}
+
+.detail-roadmap-next {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #dbe5f0;
+  color: #334e68;
+  font-size: .85rem;
+}
