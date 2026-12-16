@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Binds;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
@@ -82,7 +83,7 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
     }
 
     public async Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId,
-        IReadOnlyList<string> rejectionReasons, CancellationToken cancellationToken)
+        BindEvaluation evaluation, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -100,11 +101,29 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
         if (request.RequestedAt <= completedAt - options.Value.Timeout)
             request.RejectAsTimedOut(completedAt);
         else
-            request.Complete(completedAt, rejectionReasons);
+            request.Complete(completedAt, evaluation is BindEvaluation.Rejected rejection ? rejection.Reasons : []);
 
         context.InboxMessages.Add(new InboxMessage(messageId, request.Id, completedAt));
-        if (request.Status == BindRequestStatus.Bound)
-            context.Policies.Add(new Policy(request.Id, completedAt));
+        if (request.Status != BindRequestStatus.Bound)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+
+        if (evaluation is not BindEvaluation.Approved approval)
+            throw new InvalidOperationException("An approved Bind evaluation is required to issue a policy.");
+
+        var policy = new Policy(request.Id, completedAt);
+        context.Policies.Add(policy);
+        // PostgreSQL assigns the policy ID before the outbox payload is built.
+        await context.SaveChangesAsync(cancellationToken);
+
+        var payload = new PolicyBoundV1(policy.Id, request.Id, approval.QuoteId, request.QuoteOptionId,
+            approval.Region, approval.ClassOfBusiness, approval.BoundLimit);
+        var policyBound = new UnderwritingEvent<PolicyBoundV1>(Guid.NewGuid(), UnderwritingEventTypes.PolicyBound,
+            approval.SubmissionId, policy.IssuedAt, "system:bind-worker", payload);
+        context.UnderwritingOutboxMessages.Add(UnderwritingOutboxMessage.FromEvent(policyBound));
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
