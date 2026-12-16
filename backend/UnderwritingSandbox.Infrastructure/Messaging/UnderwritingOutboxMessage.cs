@@ -14,13 +14,20 @@ public sealed class UnderwritingOutboxMessage
 
     private UnderwritingOutboxMessage() { }
 
-    public static UnderwritingOutboxMessage FromEvent<TPayload>(UnderwritingEvent<TPayload> @event) => new()
+    public static UnderwritingOutboxMessage FromEvent<TPayload>(UnderwritingEvent<TPayload> @event)
     {
-        EventId = @event.EventId,
-        PartitionKey = @event.PartitionKey,
-        Payload = JsonSerializer.Serialize(@event, JsonSerializerOptions.Web),
-        OccurredAt = @event.OccurredAt
-    };
+        // PostgreSQL timestamps have microsecond precision. Use it for the JSON timestamp too.
+        var utcTicks = @event.OccurredAt.UtcTicks;
+        var occurredAt = new DateTimeOffset(utcTicks - utcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
+
+        return new UnderwritingOutboxMessage
+        {
+            EventId = @event.EventId,
+            PartitionKey = @event.PartitionKey,
+            Payload = JsonSerializer.Serialize(@event with { OccurredAt = occurredAt }, JsonSerializerOptions.Web),
+            OccurredAt = occurredAt
+        };
+    }
 
     internal void MarkPublished(DateTimeOffset publishedAt) => PublishedAt = publishedAt.ToUniversalTime();
 }

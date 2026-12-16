@@ -24,12 +24,15 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
     [Fact]
     public async Task RepeatedDeliveryOfSameMessageCreatesOnlyOnePolicy()
     {
-        var message = await CreateRequestAsync();
+        var clock = new TestClock();
+        var message = await CreateRequestAsync(clock.GetUtcNow());
         var messageId = $"bind-requested:{message.BindRequestId}";
         var control = new PassingControl();
+        // A .NET tick is smaller than PostgreSQL's timestamp precision.
+        clock.Advance(TimeSpan.FromTicks(1));
 
-        await DeliverAsync(message, messageId, control);
-        await DeliverAsync(message, messageId, control);
+        await DeliverAsync(message, messageId, control, clock);
+        await DeliverAsync(message, messageId, control, clock);
 
         Assert.Equal(1, control.Evaluations);
         await AssertBoundOnceAsync(message.BindRequestId, messageId);
