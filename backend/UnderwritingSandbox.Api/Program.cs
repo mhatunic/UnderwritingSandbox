@@ -6,6 +6,7 @@ using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Binds;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
+using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
@@ -57,6 +58,14 @@ builder.Services.AddSingleton<BindDeadLetterReplay>();
 builder.Services.AddSingleton<RabbitMqBindRequestedPublisher>();
 builder.Services.AddScoped<BindOutboxDispatch>();
 builder.Services.AddHostedService<BindOutboxDispatcher>();
+builder.Services.AddOptions<UnderwritingKafkaOptions>()
+    .BindConfiguration(UnderwritingKafkaOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers) && !string.IsNullOrWhiteSpace(options.Topic),
+        "Kafka requires bootstrap servers and a topic.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<UnderwritingKafkaPublisher>();
+builder.Services.AddScoped<UnderwritingOutboxDispatch>();
+builder.Services.AddHostedService<UnderwritingOutboxDispatcher>();
 builder.Services.AddHostedService(services => new BindRequestWorker(
     services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
     services.GetRequiredService<ILogger<BindRequestWorker>>(), brokerCheckRegion));

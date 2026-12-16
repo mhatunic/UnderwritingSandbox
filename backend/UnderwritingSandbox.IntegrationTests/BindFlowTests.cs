@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Confluent.Kafka;
+using Confluent.Kafka.Admin;
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Domain.Binds;
 
 namespace UnderwritingSandbox.IntegrationTests;
@@ -9,7 +12,7 @@ namespace UnderwritingSandbox.IntegrationTests;
 public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindApiFixture>
 {
     [Fact]
-    public async Task AcceptedBindRequestBecomesBoundAndIssuesOnePolicy()
+    public async Task AcceptedBindIssuesOnePolicyAndDispatchesItsEventWhenTheTopicIsAvailable()
     {
         using var client = fixture.CreateClient();
         var (submissionId, quoteId, optionId) = await CreateEligibleQuoteAsync(client);
@@ -38,6 +41,45 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         Assert.Equal(request.CompletedAt, policy.IssuedAt);
         Assert.Equal(request.CompletedAt, inbox.ProcessedAt);
         Assert.Equal(outbox.MessageId, inbox.MessageId);
+
+        var pending = await context.UnderwritingOutboxMessages.AsNoTracking().SingleAsync();
+        Assert.Null(pending.PublishedAt);
+
+        // The policy can be issued while Kafka cannot accept messages for the missing topic.
+        using var admin = new AdminClientBuilder(new AdminClientConfig
+        {
+            BootstrapServers = fixture.KafkaBootstrapServers
+        }).Build();
+        await admin.CreateTopicsAsync([new TopicSpecification
+        {
+            Name = BindApiFixture.EventsTopic, NumPartitions = 3, ReplicationFactor = 1
+        }], new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(10) });
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+        {
+            BootstrapServers = fixture.KafkaBootstrapServers,
+            GroupId = $"bind-integration-{Guid.NewGuid():N}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
+        }).Build();
+        consumer.Subscribe(BindApiFixture.EventsTopic);
+        var received = consumer.Consume(deadline.Token).Message;
+
+        var policyBound = Assert.IsType<UnderwritingEvent<PolicyBoundV1>>(
+            JsonSerializer.Deserialize<UnderwritingEvent<PolicyBoundV1>>(received.Value, JsonSerializerOptions.Web));
+        Assert.Equal(pending.EventId, policyBound.EventId);
+        Assert.Equal(pending.PartitionKey, received.Key);
+        Assert.Equal(UnderwritingEventTypes.PolicyBound, policyBound.EventType);
+        Assert.Equal(1, policyBound.Version);
+        Assert.Equal(submissionId, policyBound.SubmissionId);
+        Assert.Equal(new PolicyBoundV1(policy.Id, request.Id, quoteId, optionId, "EUROPE", "Cyber", 100_000m),
+            policyBound.Payload);
+
+        // Kafka delivery can be observed by the consumer just before PostgreSQL commits PublishedAt.
+        while (!await context.UnderwritingOutboxMessages.AnyAsync(row =>
+                   row.EventId == pending.EventId && row.PublishedAt != null, deadline.Token))
+            await Task.Delay(TimeSpan.FromMilliseconds(200), deadline.Token);
     }
 
     private static async Task<(int SubmissionId, int QuoteId, int OptionId)> CreateEligibleQuoteAsync(HttpClient client)

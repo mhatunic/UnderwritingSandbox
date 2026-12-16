@@ -21,4 +21,6 @@ public sealed class UnderwritingOutboxMessage
         Payload = JsonSerializer.Serialize(@event, JsonSerializerOptions.Web),
         OccurredAt = @event.OccurredAt
     };
+
+    internal void MarkPublished(DateTimeOffset publishedAt) => PublishedAt = publishedAt.ToUniversalTime();
 }
