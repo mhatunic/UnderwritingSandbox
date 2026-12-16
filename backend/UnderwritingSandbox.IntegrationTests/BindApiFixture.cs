@@ -1,9 +1,13 @@
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Confluent.Kafka;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using Testcontainers.Kafka;
 
@@ -15,14 +19,13 @@ public sealed class BindApiFixture : IAsyncLifetime
 
     private const int RabbitPort = 5672;
     private const int MongoPort = 27017;
+    private const int KafkaPort = 9092;
     private const string RabbitUser = "underwriting_test";
     private const string RabbitPassword = "bind-test-local";
 
     private readonly PostgreSqlFixture _database = new();
-    private readonly KafkaContainer _kafka = new KafkaBuilder("confluentinc/cp-kafka:7.5.12")
-        .WithKRaft()
-        .WithEnvironment("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
-        .Build();
+    private readonly KafkaPublishFailure _publishFailure = new();
+    private KafkaContainer? _kafka;
     private readonly IContainer _rabbitMq = new ContainerBuilder("rabbitmq:4.2-management")
         .WithEnvironment("RABBITMQ_DEFAULT_USER", RabbitUser)
         .WithEnvironment("RABBITMQ_DEFAULT_PASS", RabbitPassword)
@@ -38,14 +41,24 @@ public sealed class BindApiFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        _kafka = CreateKafka();
         await Task.WhenAll(_database.InitializeAsync(), _rabbitMq.StartAsync(), _mongo.StartAsync(), _kafka.StartAsync());
 
         _api = new BindApiFactory(_database.ConnectionString, _rabbitMq.Hostname,
             _rabbitMq.GetMappedPublicPort(RabbitPort),
-            $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}", KafkaBootstrapServers);
+            $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}", KafkaBootstrapServers, _publishFailure);
     }
 
-    public string KafkaBootstrapServers => _kafka.GetBootstrapAddress();
+    private KafkaContainer Kafka => _kafka ?? throw new InvalidOperationException("Kafka has not been initialized.");
+
+    public string KafkaBootstrapServers => Kafka.GetBootstrapAddress();
+
+    public Task StopKafkaAsync(CancellationToken cancellationToken) => Kafka.StopAsync(cancellationToken);
+
+    public Task StartKafkaAsync(CancellationToken cancellationToken) => Kafka.StartAsync(cancellationToken);
+
+    public Task<ErrorCode> WaitForKafkaPublishFailureAsync(CancellationToken cancellationToken) =>
+        _publishFailure.FirstFailure.Task.WaitAsync(cancellationToken);
 
     public HttpClient CreateClient() =>
         (_api ?? throw new InvalidOperationException("The Bind API fixture has not been initialized.")).CreateClient();
@@ -62,11 +75,25 @@ public sealed class BindApiFixture : IAsyncLifetime
         finally
         {
             await Task.WhenAll(_database.DisposeAsync(), _rabbitMq.DisposeAsync().AsTask(),
-                _mongo.DisposeAsync().AsTask(), _kafka.DisposeAsync().AsTask());
+                _mongo.DisposeAsync().AsTask(), _kafka?.DisposeAsync().AsTask() ?? Task.CompletedTask);
         }
     }
 
-    private sealed class BindApiFactory(string postgres, string rabbitHost, int rabbitPort, string mongo, string kafka)
+    private static KafkaContainer CreateKafka()
+    {
+        // Docker can choose a new dynamic mapping on restart. Pin the test broker to an OS-selected port.
+        using var listener = TcpListener.Create(0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        return new KafkaBuilder("confluentinc/cp-kafka:7.5.12")
+            .WithKRaft()
+            .WithPortBinding(port, KafkaPort)
+            .WithEnvironment("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .Build();
+    }
+
+    private sealed class BindApiFactory(string postgres, string rabbitHost, int rabbitPort, string mongo, string kafka,
+        KafkaPublishFailure publishFailure)
         : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -83,7 +110,26 @@ public sealed class BindApiFixture : IAsyncLifetime
                 ["Kafka:BootstrapServers"] = kafka,
                 ["Kafka:Topic"] = EventsTopic
             }));
+            builder.ConfigureLogging(logging => logging.AddProvider(publishFailure));
             return base.CreateHost(builder);
+        }
+    }
+
+    private sealed class KafkaPublishFailure : ILoggerProvider, ILogger
+    {
+        public TaskCompletionSource<ErrorCode> FirstFailure { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+        public void Dispose() { }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel) && exception is ProduceException<string, string> failure)
+                FirstFailure.TrySetResult(failure.Error.Code);
         }
     }
 }

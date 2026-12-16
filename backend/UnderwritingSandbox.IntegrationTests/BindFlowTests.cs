@@ -6,16 +6,43 @@ using Confluent.Kafka.Admin;
 using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Domain.Binds;
+using Xunit.Abstractions;
 
 namespace UnderwritingSandbox.IntegrationTests;
 
-public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindApiFixture>
+public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper output) : IClassFixture<BindApiFixture>
 {
     [Fact]
-    public async Task AcceptedBindIssuesOnePolicyAndDispatchesItsEventWhenTheTopicIsAvailable()
+    public async Task BindCommitsDuringKafkaOutageAndPublishesItsEventsAfterBrokerRestart()
     {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var bootstrap = fixture.KafkaBootstrapServers;
+        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
+        await admin.CreateTopicsAsync([new TopicSpecification
+        {
+            Name = BindApiFixture.EventsTopic, NumPartitions = 3, ReplicationFactor = 1
+        }], new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(10) });
+
         using var client = fixture.CreateClient();
         var (submissionId, brokerId, quoteId, firstOptionId, optionId) = await CreateEligibleQuoteAsync(client);
+        await using var context = fixture.CreateContext();
+        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+        {
+            BootstrapServers = bootstrap,
+            GroupId = $"bind-integration-{Guid.NewGuid():N}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
+        }).Build();
+        consumer.Subscribe(BindApiFixture.EventsTopic);
+
+        var received = new List<UnderwritingEvent<JsonElement>>();
+        var offsets = new List<TopicPartitionOffset>();
+        ReadEvents(5);
+        await WaitForPublishedAsync();
+        output.WriteLine("Before outage: all five submission and quote rows have PublishedAt.");
+
+        await fixture.StopKafkaAsync(deadline.Token);
+        output.WriteLine("Kafka container stopped. Sending the Bind request.");
 
         using var accepted = await client.PostAsync(
             $"/submissions/{submissionId}/quotes/{quoteId}/options/{optionId}/bind", content: null);
@@ -29,7 +56,6 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         Assert.Equal(optionId, bound.QuoteOptionId);
         Assert.NotNull(bound.CompletedAt);
 
-        await using var context = fixture.CreateContext();
         var request = await context.BindRequests.SingleAsync(row => row.Id == bind.RequestId);
         var policy = Assert.Single(await context.Policies.Where(row => row.BindRequestId == request.Id).ToListAsync());
         var inbox = Assert.Single(await context.InboxMessages.Where(row => row.BindRequestId == request.Id).ToListAsync());
@@ -44,38 +70,24 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
 
         var pending = await context.UnderwritingOutboxMessages.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
         Assert.Equal(7, pending.Count);
-        Assert.All(pending, row => Assert.Null(row.PublishedAt));
+        Assert.All(pending.Take(5), row => Assert.NotNull(row.PublishedAt));
+        Assert.All(pending.Skip(5), row => Assert.Null(row.PublishedAt));
+        Assert.Equal(ErrorCode.Local_MsgTimedOut, await fixture.WaitForKafkaPublishFailureAsync(deadline.Token));
+        Assert.Equal(2, await context.UnderwritingOutboxMessages.CountAsync(row => row.PublishedAt == null, deadline.Token));
+        output.WriteLine($"Kafka publish timed out. Bind #{request.Id} is {request.Status}; policy #{policy.Id} is committed.");
+        output.WriteLine("Bind controls and PolicyBound are still pending in PostgreSQL.");
 
-        // The policy can be issued while Kafka cannot accept messages for the missing topic.
-        using var admin = new AdminClientBuilder(new AdminClientConfig
-        {
-            BootstrapServers = fixture.KafkaBootstrapServers
-        }).Build();
-        await admin.CreateTopicsAsync([new TopicSpecification
-        {
-            Name = BindApiFixture.EventsTopic, NumPartitions = 3, ReplicationFactor = 1
-        }], new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(10) });
+        await fixture.StartKafkaAsync(deadline.Token);
+        Assert.Equal(bootstrap, fixture.KafkaBootstrapServers);
+        output.WriteLine("Kafka container restarted. Waiting for outbox retry without restarting the API.");
+        ReadEvents(2);
+        await WaitForPublishedAsync();
 
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
-        {
-            BootstrapServers = fixture.KafkaBootstrapServers,
-            GroupId = $"bind-integration-{Guid.NewGuid():N}",
-            AutoOffsetReset = AutoOffsetReset.Earliest,
-            EnableAutoCommit = false
-        }).Build();
-        consumer.Subscribe(BindApiFixture.EventsTopic);
-        var received = new List<UnderwritingEvent<JsonElement>>();
         for (var index = 0; index < pending.Count; index++)
         {
-            var message = consumer.Consume(deadline.Token).Message;
-            var item = Assert.IsType<UnderwritingEvent<JsonElement>>(
-                JsonSerializer.Deserialize<UnderwritingEvent<JsonElement>>(message.Value, JsonSerializerOptions.Web));
-            Assert.Equal(pending[index].EventId, item.EventId);
-            Assert.Equal(pending[index].PartitionKey, message.Key);
-            Assert.Equal(1, item.Version);
-            Assert.Equal(submissionId, item.SubmissionId);
-            received.Add(item);
+            Assert.Equal(pending[index].EventId, received[index].EventId);
+            Assert.Equal(offsets[0].Partition, offsets[index].Partition);
+            Assert.Equal(offsets[0].Offset.Value + index, offsets[index].Offset.Value);
         }
 
         Assert.Collection(received,
@@ -100,9 +112,36 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
                     item.Payload.Deserialize<PolicyBoundV1>(JsonSerializerOptions.Web));
             });
 
-        // Kafka delivery can be observed by the consumer just before PostgreSQL commits PublishedAt.
-        while (await context.UnderwritingOutboxMessages.AnyAsync(row => row.PublishedAt == null, deadline.Token))
-            await Task.Delay(TimeSpan.FromMilliseconds(200), deadline.Token);
+        Assert.Equal(1, await context.Policies.CountAsync(row => row.BindRequestId == request.Id, deadline.Token));
+        output.WriteLine("After recovery: all seven rows are published; exactly one policy exists for the Bind request.");
+
+        void ReadEvents(int count)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var record = consumer.Consume(deadline.Token);
+                var item = Assert.IsType<UnderwritingEvent<JsonElement>>(
+                    JsonSerializer.Deserialize<UnderwritingEvent<JsonElement>>(record.Message.Value, JsonSerializerOptions.Web));
+                using var document = JsonDocument.Parse(record.Message.Value);
+                Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+                Assert.Equal(submissionId, item.SubmissionId);
+                Assert.Equal(item.PartitionKey, record.Message.Key);
+                received.Add(item);
+                offsets.Add(record.TopicPartitionOffset);
+
+                var detail = item.EventType == UnderwritingEventTypes.ControlsEvaluated
+                    ? $" {item.Payload.GetProperty("stage").GetString()}/{item.Payload.GetProperty("overallStatus").GetString()}"
+                    : "";
+                output.WriteLine($"Partition {record.Partition.Value}, offset {record.Offset.Value}, key {record.Message.Key}: {item.EventType}{detail} (v1)");
+            }
+        }
+
+        async Task WaitForPublishedAsync()
+        {
+            // The consumer can see the record just before PostgreSQL commits PublishedAt.
+            while (await context.UnderwritingOutboxMessages.AnyAsync(row => row.PublishedAt == null, deadline.Token))
+                await Task.Delay(TimeSpan.FromMilliseconds(200), deadline.Token);
+        }
     }
 
     private static void AssertEvaluation(UnderwritingEvent<JsonElement> item, string stage, string status,
