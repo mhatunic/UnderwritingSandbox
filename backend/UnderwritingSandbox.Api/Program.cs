@@ -12,6 +12,7 @@ using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
 using UnderwritingSandbox.Application.Brokers;
+using UnderwritingSandbox.Application.Audit;
 using UnderwritingSandbox.Application.Binds;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
@@ -22,6 +23,7 @@ using UnderwritingSandbox.Application.Quotes.CreateQuote;
 using UnderwritingSandbox.Application.Sanctions;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
+using UnderwritingSandbox.Infrastructure.Audit;
 using UnderwritingSandbox.Infrastructure.Binds;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
@@ -66,6 +68,7 @@ builder.Services.AddOptions<UnderwritingKafkaOptions>()
 builder.Services.AddSingleton<UnderwritingKafkaPublisher>();
 builder.Services.AddScoped<UnderwritingOutboxDispatch>();
 builder.Services.AddHostedService<UnderwritingOutboxDispatcher>();
+builder.Services.AddScoped<IAuditEntryStore, EfAuditEntryStore>();
 builder.Services.AddHostedService(services => new BindRequestWorker(
     services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
     services.GetRequiredService<ILogger<BindRequestWorker>>(), brokerCheckRegion));
