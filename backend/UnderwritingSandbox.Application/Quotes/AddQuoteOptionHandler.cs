@@ -1,4 +1,5 @@
 using UnderwritingSandbox.Application.Controls;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Domain.Quotes;
@@ -14,7 +15,7 @@ public abstract record AddQuoteOptionResult
 }
 
 public sealed class AddQuoteOptionHandler(ISubmissionRepository submissions, IQuoteRepository quotes,
-    ControlsEngine controls, QuoteEventPublisher events)
+    ControlsEngine controls, QuoteEventPublisher events, IUnderwriterAuthorityProvider authority, TimeProvider timeProvider)
 {
     public async Task<AddQuoteOptionResult> HandleAsync(int submissionId, int quoteId,
         decimal? premium, decimal? limit, decimal? deductible, string brokerRegion,
@@ -33,13 +34,19 @@ public sealed class AddQuoteOptionHandler(ISubmissionRepository submissions, IQu
         if (submission is null)
             return new AddQuoteOptionResult.NotFound();
 
-        var report = await controls.EvaluateAsync(
-            new ControlContext(submission, brokerRegion, ControlStage.Quote), cancellationToken);
+        var context = new ControlContext(submission, brokerRegion, ControlStage.Quote);
+        var report = await controls.EvaluateAsync(context, cancellationToken);
+        var actorId = authority.GetUnderwriter() is { } underwriter ? $"demo:underwriter:{underwriter.Id}" : "system:quote-api";
+        var evaluation = ControlsEvaluatedEvent.Create(context, report, actorId, timeProvider.GetUtcNow());
+        evaluation = evaluation with { Payload = evaluation.Payload with { QuoteId = quote.Id } };
         if (report.OverallStatus == ControlStatus.Failed)
+        {
+            await quotes.SaveControlsEvaluationAsync(evaluation, cancellationToken);
             return new AddQuoteOptionResult.BlockedByControls();
+        }
 
         var option = quote.AddOption(premium!.Value, limit!.Value, deductible!.Value);
-        await quotes.SaveAddedOptionAsync(cancellationToken);
+        await quotes.SaveAddedOptionAsync(option, evaluation, cancellationToken);
 
         await events.PublishAsync(new QuoteUpdated(quote.Id, quote.SubmissionId), CancellationToken.None);
         return new AddQuoteOptionResult.Added(option);

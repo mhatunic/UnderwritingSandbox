@@ -1,4 +1,5 @@
 using UnderwritingSandbox.Application.Controls;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Application.Messaging;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Controls;
@@ -10,7 +11,9 @@ public sealed class CreateQuoteHandler(
     ISubmissionRepository submissions,
     IQuoteRepository quotes,
     ControlsEngine controls,
-    QuoteEventPublisher events) : IRequestHandler<CreateQuoteCommand, CreateQuoteResult>
+    QuoteEventPublisher events,
+    IUnderwriterAuthorityProvider authority,
+    TimeProvider timeProvider) : IRequestHandler<CreateQuoteCommand, CreateQuoteResult>
 {
     public async Task<CreateQuoteResult> HandleAsync(CreateQuoteCommand request, CancellationToken cancellationToken)
     {
@@ -18,14 +21,19 @@ public sealed class CreateQuoteHandler(
         if (submission is null)
             return new CreateQuoteResult.SubmissionNotFound();
 
-        var report = await controls.EvaluateAsync(
-            new ControlContext(submission, request.BrokerRegion, ControlStage.Quote), cancellationToken);
+        var context = new ControlContext(submission, request.BrokerRegion, ControlStage.Quote);
+        var report = await controls.EvaluateAsync(context, cancellationToken);
+        var actorId = authority.GetUnderwriter() is { } underwriter ? $"demo:underwriter:{underwriter.Id}" : "system:quote-api";
+        var evaluation = ControlsEvaluatedEvent.Create(context, report, actorId, timeProvider.GetUtcNow());
         if (report.OverallStatus == ControlStatus.Failed)
+        {
+            await quotes.SaveControlsEvaluationAsync(evaluation, cancellationToken);
             return new CreateQuoteResult.BlockedByControls();
+        }
 
         var quote = new Quote(submission.Id, request.Premium!.Value, request.Limit!.Value, request.Deductible!.Value,
             request.IsRenewal, request.ExpiringPremium);
-        await quotes.AddAsync(quote, cancellationToken);
+        await quotes.AddWithControlsAsync(quote, evaluation, cancellationToken);
 
         await events.PublishAsync(new QuoteCreated(quote.Id, quote.SubmissionId), cancellationToken);
         return new CreateQuoteResult.Created(quote);

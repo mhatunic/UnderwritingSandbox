@@ -1,9 +1,11 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
 using UnderwritingSandbox.Domain.Submissions;
+using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
 
 namespace UnderwritingSandbox.Infrastructure.Submissions;
@@ -11,10 +13,12 @@ namespace UnderwritingSandbox.Infrastructure.Submissions;
 public sealed class EfSubmissionRepository : ISubmissionRepository
 {
     private readonly UnderwritingDbContext _context;
+    private readonly TimeProvider _timeProvider;
 
-    public EfSubmissionRepository(UnderwritingDbContext context)
+    public EfSubmissionRepository(UnderwritingDbContext context, TimeProvider timeProvider)
     {
         _context = context;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Submission?> AddWithInsuredMatchAsync(
@@ -63,6 +67,13 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
 
         _context.Submissions.Add(submission);
         await _context.SaveChangesAsync(cancellationToken);
+
+        var created = new UnderwritingEvent<SubmissionCreatedV1>(Guid.NewGuid(), UnderwritingEventTypes.SubmissionCreated,
+            submission.Id, _timeProvider.GetUtcNow(), "system:submission-api",
+            new SubmissionCreatedV1(submission.BrokerId, submission.ClassOfBusiness));
+        _context.UnderwritingOutboxMessages.Add(UnderwritingOutboxMessage.FromEvent(created));
+        await _context.SaveChangesAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return submission;
     }

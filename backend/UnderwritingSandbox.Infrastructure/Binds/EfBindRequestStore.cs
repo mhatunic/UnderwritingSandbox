@@ -104,6 +104,9 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
             request.Complete(completedAt, evaluation is BindEvaluation.Rejected rejection ? rejection.Reasons : []);
 
         context.InboxMessages.Add(new InboxMessage(messageId, request.Id, completedAt));
+        if (evaluation.ControlsEvent is { } controlsEvent)
+            context.UnderwritingOutboxMessages.Add(UnderwritingOutboxMessage.FromEvent(controlsEvent));
+
         if (request.Status != BindRequestStatus.Bound)
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -122,7 +125,7 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
         var payload = new PolicyBoundV1(policy.Id, request.Id, approval.QuoteId, request.QuoteOptionId,
             approval.Region, approval.ClassOfBusiness, approval.BoundLimit);
         var policyBound = new UnderwritingEvent<PolicyBoundV1>(Guid.NewGuid(), UnderwritingEventTypes.PolicyBound,
-            approval.SubmissionId, policy.IssuedAt, "system:bind-worker", payload);
+            approval.SubmissionId, policy.IssuedAt, BindEvaluation.WorkerActorId, payload);
         context.UnderwritingOutboxMessages.Add(UnderwritingOutboxMessage.FromEvent(policyBound));
 
         await context.SaveChangesAsync(cancellationToken);
