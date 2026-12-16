@@ -17,6 +17,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
+    public DbSet<UnderwritingOutboxMessage> UnderwritingOutboxMessages => Set<UnderwritingOutboxMessage>();
     public DbSet<AuthorityReferral> AuthorityReferrals => Set<AuthorityReferral>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
@@ -133,6 +134,17 @@ public sealed class UnderwritingDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(message => new { message.CreatedAt, message.MessageId })
                 .HasFilter("\"PublishedAt\" IS NULL");
+        });
+
+        modelBuilder.Entity<UnderwritingOutboxMessage>(entity =>
+        {
+            entity.ToTable("UnderwritingOutboxMessages");
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.Id).ValueGeneratedOnAdd();
+            entity.Property(message => message.PartitionKey).HasMaxLength(11);
+            entity.Property(message => message.Payload).HasColumnType("jsonb");
+            entity.HasIndex(message => message.EventId).IsUnique();
+            entity.HasIndex(message => message.Id).HasFilter("\"PublishedAt\" IS NULL");
         });
 
         modelBuilder.Entity<AuthorityReferral>(entity =>

@@ -47,6 +47,53 @@ services:
       retries: 10
       start_period: 10s
 
+  kafka:
+    image: apache/kafka:4.2.2
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_LISTENERS: "INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:29093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://127.0.0.1:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "kafka:29092"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
+
+  kafka-init:
+    image: apache/kafka:4.2.2
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command:
+      - --bootstrap-server
+      - kafka:29092
+      - --create
+      - --if-not-exists
+      - --topic
+      - underwriting-events
+      - --partitions
+      - "3"
+      - --replication-factor
+      - "1"
+      - --config
+      - retention.ms=2592000000
+      - --config
+      - cleanup.policy=delete
+
   api:
     build:
       context: ./backend
@@ -54,6 +101,7 @@ services:
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
       MongoReadModel__ConnectionString: "mongodb://mongodb:27017"
+      Kafka__BootstrapServers: "kafka:29092"
       RabbitMq__HostName: "rabbitmq"
       RabbitMq__UserName: ${RABBITMQ_USER:-underwriting}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-underwriting-dev}
@@ -77,3 +125,4 @@ volumes:
   postgres18_data:
   mongodb_data:
   rabbitmq_data:
+  kafka_data:

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using UnderwritingSandbox.Application.Controls;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Binds;
@@ -9,7 +10,7 @@ namespace UnderwritingSandbox.Application.Binds;
 
 public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuoteRepository quotes,
     ISubmissionRepository submissions, ControlsEngine controls,
-    ILogger<ProcessBindRequestHandler> logger)
+    TimeProvider timeProvider, ILogger<ProcessBindRequestHandler> logger)
 {
     public async Task HandleAsync(BindRequested message, string messageId, string brokerRegion,
         CancellationToken cancellationToken)
@@ -40,33 +41,42 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
         if (request.Status != BindRequestStatus.Checking)
             return;
 
-        var reasons = await EvaluateAsync(request.QuoteOptionId, brokerRegion, cancellationToken);
-        if (!await requests.TrySaveOutcomeAsync(request, messageId, reasons, cancellationToken))
+        var evaluation = await EvaluateAsync(request, brokerRegion, cancellationToken);
+        if (!await requests.TrySaveOutcomeAsync(request, messageId, evaluation, cancellationToken))
             logger.LogInformation("Bind request {BindRequestId} was already completed during processing.", request.Id);
     }
 
-    private async Task<IReadOnlyList<string>> EvaluateAsync(int optionId, string brokerRegion,
+    private async Task<BindEvaluation> EvaluateAsync(BindRequest request, string brokerRegion,
         CancellationToken cancellationToken)
     {
+        var optionId = request.QuoteOptionId;
         var quote = await quotes.FindByOptionAsync(optionId, cancellationToken);
         var option = quote?.Options.SingleOrDefault(candidate => candidate.Id == optionId);
         if (quote is null || option is null)
-            return ["Odabrana opcija ponude više nije dostupna."];
+            return new BindEvaluation.Rejected(["Odabrana opcija ponude više nije dostupna."]);
 
         var submission = await submissions.FindAsync(quote.SubmissionId);
         if (submission is null)
-            return ["Submission za odabranu opciju više nije dostupan."];
+            return new BindEvaluation.Rejected(["Submission za odabranu opciju više nije dostupan."]);
 
-        var report = await controls.EvaluateAsync(
-            new ControlContext(submission, brokerRegion, ControlStage.Bind, quote, option), cancellationToken);
+        var context = new ControlContext(submission, brokerRegion, ControlStage.Bind, quote, option);
+        var report = await controls.EvaluateAsync(context, cancellationToken);
+        var controlsEvent = ControlsEvaluatedEvent.Create(context, report, BindEvaluation.WorkerActorId,
+            timeProvider.GetUtcNow(), request.Id);
 
         if (report.OverallStatus == ControlStatus.Passed)
-            return [];
+            return new BindEvaluation.Approved(submission.Id, quote.Id, brokerRegion, submission.ClassOfBusiness, option.Limit)
+            {
+                ControlsEvent = controlsEvent
+            };
 
         var reasons = report.Checks
             .Where(check => check.Result.Status is ControlStatus.Failed or ControlStatus.Amber)
             .Select(check => $"{check.Code}: {check.Result.Message}")
             .ToArray();
-        return reasons.Length > 0 ? reasons : ["Bind zahtijeva ukupan rezultat kontrola Passed."];
+        return new BindEvaluation.Rejected(reasons.Length > 0 ? reasons : ["Bind zahtijeva ukupan rezultat kontrola Passed."])
+        {
+            ControlsEvent = controlsEvent
+        };
     }
 }

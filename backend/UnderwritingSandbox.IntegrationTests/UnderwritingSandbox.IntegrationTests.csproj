@@ -16,6 +16,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.Kafka" Version="4.17.0" />
     <ProjectReference Include="../UnderwritingSandbox.Api/UnderwritingSandbox.Api.csproj" />
     <ProjectReference Include="../UnderwritingSandbox.Infrastructure/UnderwritingSandbox.Infrastructure.csproj" />
     <Using Include="Xunit" />

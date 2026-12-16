@@ -1,18 +1,48 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Confluent.Kafka;
+using Confluent.Kafka.Admin;
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Domain.Binds;
+using Xunit.Abstractions;
 
 namespace UnderwritingSandbox.IntegrationTests;
 
-public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindApiFixture>
+public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper output) : IClassFixture<BindApiFixture>
 {
     [Fact]
-    public async Task AcceptedBindRequestBecomesBoundAndIssuesOnePolicy()
+    public async Task BindCommitsDuringKafkaOutageAndPublishesItsEventsAfterBrokerRestart()
     {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var bootstrap = fixture.KafkaBootstrapServers;
+        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = bootstrap }).Build();
+        await admin.CreateTopicsAsync([new TopicSpecification
+        {
+            Name = BindApiFixture.EventsTopic, NumPartitions = 3, ReplicationFactor = 1
+        }], new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(10) });
+
         using var client = fixture.CreateClient();
-        var (submissionId, quoteId, optionId) = await CreateEligibleQuoteAsync(client);
+        var (submissionId, brokerId, quoteId, firstOptionId, optionId) = await CreateEligibleQuoteAsync(client);
+        await using var context = fixture.CreateContext();
+        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+        {
+            BootstrapServers = bootstrap,
+            GroupId = $"bind-integration-{Guid.NewGuid():N}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
+        }).Build();
+        consumer.Subscribe(BindApiFixture.EventsTopic);
+
+        var received = new List<UnderwritingEvent<JsonElement>>();
+        var offsets = new List<TopicPartitionOffset>();
+        ReadEvents(5);
+        await WaitForPublishedAsync();
+        output.WriteLine("Before outage: all five submission and quote rows have PublishedAt.");
+
+        await fixture.StopKafkaAsync(deadline.Token);
+        output.WriteLine("Kafka container stopped. Sending the Bind request.");
 
         using var accepted = await client.PostAsync(
             $"/submissions/{submissionId}/quotes/{quoteId}/options/{optionId}/bind", content: null);
@@ -26,7 +56,6 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         Assert.Equal(optionId, bound.QuoteOptionId);
         Assert.NotNull(bound.CompletedAt);
 
-        await using var context = fixture.CreateContext();
         var request = await context.BindRequests.SingleAsync(row => row.Id == bind.RequestId);
         var policy = Assert.Single(await context.Policies.Where(row => row.BindRequestId == request.Id).ToListAsync());
         var inbox = Assert.Single(await context.InboxMessages.Where(row => row.BindRequestId == request.Id).ToListAsync());
@@ -38,9 +67,98 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         Assert.Equal(request.CompletedAt, policy.IssuedAt);
         Assert.Equal(request.CompletedAt, inbox.ProcessedAt);
         Assert.Equal(outbox.MessageId, inbox.MessageId);
+
+        var pending = await context.UnderwritingOutboxMessages.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
+        Assert.Equal(7, pending.Count);
+        Assert.All(pending.Take(5), row => Assert.NotNull(row.PublishedAt));
+        Assert.All(pending.Skip(5), row => Assert.Null(row.PublishedAt));
+        Assert.Equal(ErrorCode.Local_MsgTimedOut, await fixture.WaitForKafkaPublishFailureAsync(deadline.Token));
+        Assert.Equal(2, await context.UnderwritingOutboxMessages.CountAsync(row => row.PublishedAt == null, deadline.Token));
+        output.WriteLine($"Kafka publish timed out. Bind #{request.Id} is {request.Status}; policy #{policy.Id} is committed.");
+        output.WriteLine("Bind controls and PolicyBound are still pending in PostgreSQL.");
+
+        await fixture.StartKafkaAsync(deadline.Token);
+        Assert.Equal(bootstrap, fixture.KafkaBootstrapServers);
+        output.WriteLine("Kafka container restarted. Waiting for outbox retry without restarting the API.");
+        ReadEvents(2);
+        await WaitForPublishedAsync();
+
+        for (var index = 0; index < pending.Count; index++)
+        {
+            Assert.Equal(pending[index].EventId, received[index].EventId);
+            Assert.Equal(offsets[0].Partition, offsets[index].Partition);
+            Assert.Equal(offsets[0].Offset.Value + index, offsets[index].Offset.Value);
+        }
+
+        Assert.Collection(received,
+            item =>
+            {
+                Assert.Equal(UnderwritingEventTypes.SubmissionCreated, item.EventType);
+                Assert.Equal(new SubmissionCreatedV1(brokerId, "Cyber"), item.Payload.Deserialize<SubmissionCreatedV1>(JsonSerializerOptions.Web));
+            },
+            item => AssertEvaluation(item, "Quote", "Failed", null, null),
+            item => AssertEvaluation(item, "Quote", "Passed", quoteId, firstOptionId),
+            item =>
+            {
+                Assert.Equal(UnderwritingEventTypes.QuoteIssued, item.EventType);
+                Assert.Equal(new QuoteIssuedV1(quoteId, firstOptionId), item.Payload.Deserialize<QuoteIssuedV1>(JsonSerializerOptions.Web));
+            },
+            item => AssertEvaluation(item, "Quote", "Passed", quoteId, optionId),
+            item => AssertEvaluation(item, "Bind", "Passed", quoteId, optionId, request.Id),
+            item =>
+            {
+                Assert.Equal(UnderwritingEventTypes.PolicyBound, item.EventType);
+                Assert.Equal(new PolicyBoundV1(policy.Id, request.Id, quoteId, optionId, "EUROPE", "Cyber", 120_000m),
+                    item.Payload.Deserialize<PolicyBoundV1>(JsonSerializerOptions.Web));
+            });
+
+        Assert.Equal(1, await context.Policies.CountAsync(row => row.BindRequestId == request.Id, deadline.Token));
+        output.WriteLine("After recovery: all seven rows are published; exactly one policy exists for the Bind request.");
+
+        void ReadEvents(int count)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var record = consumer.Consume(deadline.Token);
+                var item = Assert.IsType<UnderwritingEvent<JsonElement>>(
+                    JsonSerializer.Deserialize<UnderwritingEvent<JsonElement>>(record.Message.Value, JsonSerializerOptions.Web));
+                using var document = JsonDocument.Parse(record.Message.Value);
+                Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+                Assert.Equal(submissionId, item.SubmissionId);
+                Assert.Equal(item.PartitionKey, record.Message.Key);
+                received.Add(item);
+                offsets.Add(record.TopicPartitionOffset);
+
+                var detail = item.EventType == UnderwritingEventTypes.ControlsEvaluated
+                    ? $" {item.Payload.GetProperty("stage").GetString()}/{item.Payload.GetProperty("overallStatus").GetString()}"
+                    : "";
+                output.WriteLine($"Partition {record.Partition.Value}, offset {record.Offset.Value}, key {record.Message.Key}: {item.EventType}{detail} (v1)");
+            }
+        }
+
+        async Task WaitForPublishedAsync()
+        {
+            // The consumer can see the record just before PostgreSQL commits PublishedAt.
+            while (await context.UnderwritingOutboxMessages.AnyAsync(row => row.PublishedAt == null, deadline.Token))
+                await Task.Delay(TimeSpan.FromMilliseconds(200), deadline.Token);
+        }
     }
 
-    private static async Task<(int SubmissionId, int QuoteId, int OptionId)> CreateEligibleQuoteAsync(HttpClient client)
+    private static void AssertEvaluation(UnderwritingEvent<JsonElement> item, string stage, string status,
+        int? quoteId, int? optionId, int? bindRequestId = null)
+    {
+        Assert.Equal(UnderwritingEventTypes.ControlsEvaluated, item.EventType);
+        var report = Assert.IsType<ControlsEvaluatedV1>(item.Payload.Deserialize<ControlsEvaluatedV1>(JsonSerializerOptions.Web));
+        Assert.Equal(stage, report.Stage);
+        Assert.Equal(status, report.OverallStatus);
+        Assert.Equal(quoteId, report.QuoteId);
+        Assert.Equal(optionId, report.QuoteOptionId);
+        Assert.Equal(bindRequestId, report.BindRequestId);
+        Assert.Contains(report.Checks, check => check.Code == "CUSTOMER_VALIDATION" && check.Status == status);
+    }
+
+    private static async Task<(int SubmissionId, int BrokerId, int QuoteId, int FirstOptionId, int OptionId)>
+        CreateEligibleQuoteAsync(HttpClient client)
     {
         const string insuredName = "Bind E2E Test Customer";
         var brokers = await GetAsync<BrokerResponse[]>(client, "/brokers");
@@ -58,6 +176,12 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         });
         var submission = await ReadAsync<IdResponse>(submissionResponse, HttpStatusCode.Created);
         var root = $"/submissions/{submission.Id}";
+        var quoteInput = new { premium = 2_000, limit = 100_000, deductible = 100 };
+
+        using var preview = await client.GetAsync(root + "/controls?stage=Quote");
+        await AssertStatusAsync(preview, HttpStatusCode.OK);
+        using var blocked = await client.PostAsJsonAsync(root + "/quotes", quoteInput);
+        await AssertStatusAsync(blocked, HttpStatusCode.Conflict);
 
         var review = await GetAsync<CustomerReviewResponse>(client, "/api/customers/review");
         var customer = Assert.Single(review.Pending, row => row.Name == insuredName);
@@ -68,10 +192,13 @@ public sealed class BindFlowTests(BindApiFixture fixture) : IClassFixture<BindAp
         using var attestation = await client.PostAsJsonAsync(root + "/sanctions/attestation", new { sanctions.Snapshot });
         await AssertStatusAsync(attestation, HttpStatusCode.NoContent);
 
-        using var quoteResponse = await client.PostAsJsonAsync(root + "/quotes",
-            new { premium = 2_000, limit = 100_000, deductible = 100 });
+        using var quoteResponse = await client.PostAsJsonAsync(root + "/quotes", quoteInput);
         var quote = await ReadAsync<QuoteResponse>(quoteResponse, HttpStatusCode.Created);
-        return (submission.Id, quote.Id, Assert.Single(quote.Options).Id);
+
+        using var added = await client.PostAsJsonAsync($"{root}/quotes/{quote.Id}/options",
+            new { premium = 2_500, limit = 120_000, deductible = 150 });
+        var option = await ReadAsync<IdResponse>(added, HttpStatusCode.Created);
+        return (submission.Id, broker.Id, quote.Id, Assert.Single(quote.Options).Id, option.Id);
     }
 
     private static async Task<BindResponse> WaitForBoundAsync(HttpClient client, Uri statusUrl)

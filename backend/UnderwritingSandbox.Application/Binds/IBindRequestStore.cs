@@ -12,6 +12,6 @@ public interface IBindRequestStore
     Task<bool> TrySaveCheckingAsync(BindRequest request, CancellationToken cancellationToken);
     Task<bool> TryRejectExpiredAsync(int requestId, CancellationToken cancellationToken);
     Task<int> RejectExpiredAsync(CancellationToken cancellationToken);
-    Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, IReadOnlyList<string> rejectionReasons,
+    Task<bool> TrySaveOutcomeAsync(BindRequest request, string messageId, BindEvaluation evaluation,
         CancellationToken cancellationToken);
 }

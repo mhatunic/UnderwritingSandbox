@@ -439,6 +439,43 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("InboxMessages", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.Messaging.UnderwritingOutboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PartitionKey")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.HasIndex("Id")
+                        .HasFilter("\"PublishedAt\" IS NULL");
+
+                    b.ToTable("UnderwritingOutboxMessages", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.BindRequest", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Quotes.QuoteOption", null)
