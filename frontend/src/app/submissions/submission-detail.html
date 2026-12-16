@@ -157,6 +157,9 @@
                 queryParamsHandling="preserve">Idi na ponude <span aria-hidden="true">→</span></a>
             }
           </div>
+        } @else if (currentPhase === 'audit') {
+          <h3 id="detail-stage-title">Audit trail</h3>
+          <app-submission-audit [submissionId]="detail.submission.id" />
         } @else {
           <h3 id="detail-stage-title">{{ currentPhase === 'quotes' ? 'Ponude' : 'Bind' }}</h3>
           @if (currentPhase === 'quotes' || blocked) {
@@ -208,17 +211,25 @@
             }
           </li>
         </ol>
-        <p class="detail-roadmap-next">
-          @if (blocked) {
-            Riješi Quote kontrole prije nastavka.
-          } @else if (currentPhase === 'overview') {
-            Sljedeće: otvori ponude.
-          } @else if (currentPhase === 'quotes') {
-            Sljedeće: odaberi opciju za Bind.
-          } @else {
-            Provjeri odabranu opciju i prati status zahtjeva.
-          }
-        </p>
+        @if (currentPhase !== 'audit') {
+          <p class="detail-roadmap-next">
+            @if (blocked) {
+              Riješi Quote kontrole prije nastavka.
+            } @else if (currentPhase === 'overview') {
+              Sljedeće: otvori ponude.
+            } @else if (currentPhase === 'quotes') {
+              Sljedeće: odaberi opciju za Bind.
+            } @else {
+              Provjeri odabranu opciju i prati status zahtjeva.
+            }
+          </p>
+        }
+        <div class="detail-roadmap-next">
+          <a [routerLink]="['/submissions', detail.submission.id, 'audit']"
+            queryParamsHandling="preserve" [attr.aria-current]="currentPhase === 'audit' ? 'page' : null">
+            Audit trail
+          </a>
+        </div>
       </nav>
     </div>
 

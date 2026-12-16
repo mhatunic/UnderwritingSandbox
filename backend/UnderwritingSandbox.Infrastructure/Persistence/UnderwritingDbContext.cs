@@ -4,6 +4,7 @@ using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
 using UnderwritingSandbox.Domain.Quotes;
+using UnderwritingSandbox.Infrastructure.Audit;
 using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Quotes;
 
@@ -18,6 +19,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
     public DbSet<UnderwritingOutboxMessage> UnderwritingOutboxMessages => Set<UnderwritingOutboxMessage>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<AuthorityReferral> AuthorityReferrals => Set<AuthorityReferral>();
     public DbSet<Broker> Brokers => Set<Broker>();
     public DbSet<Insured> Insureds => Set<Insured>();
@@ -145,6 +147,16 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Property(message => message.Payload).HasColumnType("jsonb");
             entity.HasIndex(message => message.EventId).IsUnique();
             entity.HasIndex(message => message.Id).HasFilter("\"PublishedAt\" IS NULL");
+        });
+
+        modelBuilder.Entity<AuditEntry>(entity =>
+        {
+            entity.ToTable("AuditEntries");
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Id).ValueGeneratedOnAdd();
+            entity.Property(entry => entry.Payload).HasColumnType("jsonb");
+            entity.HasIndex(entry => entry.EventId).IsUnique();
+            entity.HasIndex(entry => new { entry.SubmissionId, entry.OccurredAt, entry.Id });
         });
 
         modelBuilder.Entity<AuthorityReferral>(entity =>

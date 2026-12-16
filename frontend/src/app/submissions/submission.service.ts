@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { CreateSubmissionRequest } from './create-submission-request';
 import { SanctionsHit, SanctionsReviewState } from './sanctions-hit';
 import { Submission, UpdateRiskLocationsRequest } from './submission';
+import { SubmissionAuditEntry } from './submission-audit-entry';
 import { ControlStage, SubmissionControls } from './submission-controls';
 
 @Injectable({ providedIn: 'root' })
@@ -17,6 +18,10 @@ export class SubmissionService {
 
   getById(id: number): Observable<Submission> {
     return this.http.get<Submission>(`/api/submissions/${id}`);
+  }
+
+  getAuditTrail(id: number): Observable<SubmissionAuditEntry[]> {
+    return this.http.get<SubmissionAuditEntry[]>(`/api/submissions/${id}/audit`);
   }
 
   getControls(id: number, stage: ControlStage = 'Quote', quoteId?: number, quoteOptionId?: number):

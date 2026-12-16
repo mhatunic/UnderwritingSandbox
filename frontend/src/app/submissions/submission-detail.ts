@@ -6,6 +6,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { Submission } from './submission';
+import { SubmissionAudit } from './submission-audit';
 import { SubmissionControlCheck, SubmissionControls } from './submission-controls';
 import { SubmissionService } from './submission.service';
 import { RiskLocationEditor } from './risk-location-editor';
@@ -28,7 +29,7 @@ type DetailState =
 
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, NgTemplateOutlet, RiskLocationEditor, SanctionsReview, CreateQuote],
+  imports: [RouterLink, NgTemplateOutlet, RiskLocationEditor, SanctionsReview, CreateQuote, SubmissionAudit],
   templateUrl: './submission-detail.html',
   styleUrls: ['../app.css', './submission-detail.css'],
 })
@@ -42,7 +43,7 @@ export class SubmissionDetailPage implements OnInit {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly phase = computed(() => {
     const phase = this.params().get('phase');
-    return phase === 'quotes' || phase === 'bind' ? phase : 'overview';
+    return phase === 'quotes' || phase === 'bind' || phase === 'audit' ? phase : 'overview';
   });
   protected readonly quoteBlockedReason = computed(() => {
     const detail = this.state();

@@ -243,7 +243,7 @@
   font-weight: 600;
 }
 
-.detail-roadmap a[aria-current="step"] {
+.detail-roadmap a[aria-current] {
   background: #e4eefc;
   color: #173e7c;
 }
