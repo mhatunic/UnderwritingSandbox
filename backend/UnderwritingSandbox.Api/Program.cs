@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
 using UnderwritingSandbox.Api.Authority;
+using UnderwritingSandbox.Api.Audit;
 using UnderwritingSandbox.Api.Binds;
 using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
@@ -62,13 +63,15 @@ builder.Services.AddScoped<BindOutboxDispatch>();
 builder.Services.AddHostedService<BindOutboxDispatcher>();
 builder.Services.AddOptions<UnderwritingKafkaOptions>()
     .BindConfiguration(UnderwritingKafkaOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
-    .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers) && !string.IsNullOrWhiteSpace(options.Topic),
-        "Kafka requires bootstrap servers and a topic.")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers) && !string.IsNullOrWhiteSpace(options.Topic)
+        && !string.IsNullOrWhiteSpace(options.AuditGroupId),
+        "Kafka requires bootstrap servers, a topic and an audit consumer group ID.")
     .ValidateOnStart();
 builder.Services.AddSingleton<UnderwritingKafkaPublisher>();
 builder.Services.AddScoped<UnderwritingOutboxDispatch>();
 builder.Services.AddHostedService<UnderwritingOutboxDispatcher>();
 builder.Services.AddScoped<IAuditEntryStore, EfAuditEntryStore>();
+builder.Services.AddHostedService<UnderwritingAuditConsumer>();
 builder.Services.AddHostedService(services => new BindRequestWorker(
     services.GetRequiredService<BindRabbitMqConnection>(), services.GetRequiredService<IServiceScopeFactory>(),
     services.GetRequiredService<ILogger<BindRequestWorker>>(), brokerCheckRegion));
@@ -111,6 +114,7 @@ builder.Services.AddScoped<ISubmissionControl, UnderwritingAuthorityRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
+builder.Services.AddScoped<IAuditTrailQuery, EfAuditTrailQuery>();
 builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
 builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, UnderwritingAuthorityOptionsValidator>();
 builder.Services.AddOptions<UnderwritingAuthorityOptions>()
@@ -189,6 +193,7 @@ app.MapCustomerReviewEndpoints();
 app.MapLicensingEndpoints();
 app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
+app.MapAuditEndpoints();
 app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
 app.MapBindEndpoints();
