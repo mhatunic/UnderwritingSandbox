@@ -1,0 +1,100 @@
+@let audit = state();
+<div class="audit-toolbar">
+  <p>Zapisi od najstarijeg do najnovijeg</p>
+  <button type="button" (click)="refresh()" [disabled]="audit.kind === 'loading'">Osvježi audit</button>
+</div>
+
+<div [attr.aria-busy]="audit.kind === 'loading'">
+  @switch (audit.kind) {
+    @case ('loading') {
+      <p role="status">Učitavam audit zapise…</p>
+    }
+    @case ('error') {
+      <p class="error-message" role="alert">Audit zapisi trenutno nisu dostupni. Pokušaj osvježiti audit.</p>
+    }
+    @case ('ready') {
+      <ol class="audit-events" aria-label="Audit događaji">
+        @for (entry of audit.entries; track entry.eventId) {
+          @let payload = entry.payload;
+          <li class="audit-event">
+            <div class="audit-event-heading">
+              <h4>{{ eventLabels.get(entry.eventType) ?? entry.eventType }}</h4>
+              <time [attr.datetime]="entry.occurredAt" [attr.title]="entry.occurredAt">
+                {{ entry.occurredAt | date:"dd.MM.yyyy. HH:mm:ss 'UTC'":'UTC' }}
+              </time>
+            </div>
+
+            <dl class="audit-meta">
+              <div><dt>Akter</dt><dd>{{ entry.actorId }}</dd></div>
+              @if (entry.version === 1) {
+                @if (payload.brokerId; as brokerId) {
+                  <div><dt>Broker</dt><dd>#{{ brokerId }}</dd></div>
+                }
+                @if (payload.quoteId; as quoteId) {
+                  <div><dt>Quote</dt><dd>#{{ quoteId }}</dd></div>
+                }
+                @if (payload.quoteOptionId; as optionId) {
+                  <div><dt>Opcija</dt><dd>#{{ optionId }}</dd></div>
+                }
+                @if (payload.bindRequestId; as requestId) {
+                  <div><dt>Bind zahtjev</dt><dd>#{{ requestId }}</dd></div>
+                }
+                @if (payload.policyId; as policyId) {
+                  <div><dt>Polisa</dt><dd>#{{ policyId }}</dd></div>
+                }
+                @if (payload.classOfBusiness; as classOfBusiness) {
+                  <div><dt>Class of business</dt><dd>{{ classOfBusiness }}</dd></div>
+                }
+                @if (payload.region; as region) {
+                  <div><dt>Regija</dt><dd>{{ region }}</dd></div>
+                }
+                @if (typeof payload.boundLimit === 'number') {
+                  <div><dt>Ugovoreni limit</dt><dd>{{ payload.boundLimit | number:'1.2-2' }}</dd></div>
+                }
+              }
+            </dl>
+
+            @if (entry.eventType === 'ControlsEvaluated' && entry.version === 1) {
+              <details class="audit-controls" open>
+                <summary>
+                  {{ payload.stage }} kontrole
+                  @if (payload.overallStatus; as status) {
+                    <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: status }" />
+                  }
+                </summary>
+                <ul class="audit-checks">
+                  @for (check of payload.checks ?? []; track $index) {
+                    <li>
+                      <div class="audit-check-heading">
+                        <strong>{{ check.code }}</strong>
+                        <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: check.status }" />
+                        @if (typeof check.riskLocationId === 'number') {
+                          <small>Lokacija #{{ check.riskLocationId }}</small>
+                        }
+                      </div>
+                      <p>{{ check.message }}</p>
+                    </li>
+                  } @empty {
+                    <li>Nema pojedinačnih rezultata u ovom zapisu.</li>
+                  }
+                </ul>
+              </details>
+            }
+          </li>
+        } @empty {
+          <li>Nema zabilježenih audit događaja za ovaj submission.</li>
+        }
+      </ol>
+    }
+  }
+</div>
+
+<ng-template #statusBadge let-status>
+  <span class="control-badge"
+    [class.control-passed]="status === 'Passed'"
+    [class.control-amber]="status === 'Amber'"
+    [class.control-failed]="status === 'Failed'"
+    [class.audit-not-applicable]="status === 'NotApplicable'">
+    {{ status === 'NotApplicable' ? 'Not applicable' : status }}
+  </span>
+</ng-template>
