@@ -13,5 +13,10 @@ export const routes: Routes = [
   { path: 'submissions/:id', component: SubmissionDetailPage },
   { path: 'customer-review', component: CustomerReviewPage },
   { path: 'demo-referrals', component: DemoReferrals },
+  {
+    path: 'dashboard',
+    title: 'Dashboard',
+    loadComponent: () => import('./portfolio/portfolio-dashboard').then(page => page.PortfolioDashboard),
+  },
   { path: '**', redirectTo: 'submission-list' },
 ];

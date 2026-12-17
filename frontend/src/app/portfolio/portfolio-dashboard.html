@@ -1,0 +1,78 @@
+@let summary = state();
+<section aria-labelledby="portfolio-title">
+  <header class="portfolio-header">
+    <div>
+      <h2 id="portfolio-title">Dashboard</h2>
+      <p>Ugovoreni limiti izdatih polisa po regiji i klasi osiguranja.</p>
+    </div>
+    <button type="button" (click)="refresh()" [disabled]="summary.kind === 'loading'">
+      Osvježi podatke
+    </button>
+  </header>
+
+  <div [attr.aria-busy]="summary.kind === 'loading'">
+    @switch (summary.kind) {
+      @case ('loading') {
+        <p class="portfolio-status" role="status">Učitavam ugovorene limite…</p>
+      }
+      @case ('error') {
+        <p class="portfolio-status error-message" role="alert">
+          Ugovorene limite trenutno nije moguće učitati. Pokušaj osvježiti podatke.
+        </p>
+      }
+      @case ('ready') {
+        @if (summary.totals.length === 0) {
+          <p class="portfolio-status" role="status">Još nema ugovorenih limita za prikaz.</p>
+        } @else {
+          @let graph = chart();
+          <div class="portfolio-results">
+            <div class="portfolio-panel">
+              <h3 id="portfolio-chart-title">Ugovoreni limiti</h3>
+              <ol class="portfolio-chart" aria-labelledby="portfolio-chart-title">
+                @for (bar of graph.bars; track bar.region + ':' + bar.classOfBusiness) {
+                  <li>
+                    <div class="bar-label">
+                      <span><strong>{{ bar.classOfBusiness }}</strong> · {{ bar.region }}</span>
+                      <strong class="amount">{{ bar.totalBoundLimit | number:'1.2-2' }}</strong>
+                    </div>
+                    <div class="bar-track" aria-hidden="true">
+                      <div class="bar-fill" [style.width.%]="bar.width"></div>
+                    </div>
+                  </li>
+                }
+              </ol>
+              <div class="chart-scale" aria-hidden="true">
+                <span>0</span>
+                <span>{{ graph.maximum | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+            <div class="portfolio-panel">
+              <h3 id="portfolio-table-title">Pregled po regiji i klasi</h3>
+              <div class="table-container">
+                <table aria-labelledby="portfolio-table-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Regija</th>
+                      <th scope="col">Class of business</th>
+                      <th scope="col" class="amount">Ugovoreni limit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (total of summary.totals; track total.region + ':' + total.classOfBusiness) {
+                      <tr>
+                        <td>{{ total.region }}</td>
+                        <td>{{ total.classOfBusiness }}</td>
+                        <td class="amount">{{ total.totalBoundLimit | number:'1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+</section>
