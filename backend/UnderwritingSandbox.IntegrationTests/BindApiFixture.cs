@@ -5,9 +5,11 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Confluent.Kafka;
+using MongoDB.Driver;
 using Npgsql;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using Testcontainers.Kafka;
@@ -63,6 +65,13 @@ public sealed class BindApiFixture : IAsyncLifetime
 
     public Task WaitForAuditInsertFailureAsync(CancellationToken cancellationToken) =>
         _failures.AuditInsertFailure.Task.WaitAsync(cancellationToken);
+
+    public Task WaitForPortfolioWriteFailureAsync(CancellationToken cancellationToken) =>
+        _failures.PortfolioWriteFailure.Task.WaitAsync(cancellationToken);
+
+    public IMongoDatabase GetMongoDatabase() =>
+        (_api ?? throw new InvalidOperationException("The Bind API fixture has not been initialized."))
+        .Services.GetRequiredService<IMongoDatabase>();
 
     public HttpClient CreateClient() =>
         (_api ?? throw new InvalidOperationException("The Bind API fixture has not been initialized.")).CreateClient();
@@ -126,6 +135,9 @@ public sealed class BindApiFixture : IAsyncLifetime
         public TaskCompletionSource AuditInsertFailure { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource PortfolioWriteFailure { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public ILogger CreateLogger(string categoryName) => this;
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
@@ -140,6 +152,8 @@ public sealed class BindApiFixture : IAsyncLifetime
                 FirstPublishFailure.TrySetResult(failure.Error.Code);
             if (exception?.InnerException is PostgresException { ConstraintName: "TestBlockAuditInsert" })
                 AuditInsertFailure.TrySetResult();
+            if (exception?.InnerException is MongoWriteException { WriteError.Code: 121 })
+                PortfolioWriteFailure.TrySetResult();
         }
     }
 }

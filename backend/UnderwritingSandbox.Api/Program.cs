@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
+using StackExchange.Redis;
 using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Audit;
 using UnderwritingSandbox.Api.Binds;
@@ -10,6 +11,8 @@ using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.MaximumLineSize;
+using UnderwritingSandbox.Api.Policies;
+using UnderwritingSandbox.Api.Portfolio;
 using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
@@ -20,6 +23,7 @@ using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
 using UnderwritingSandbox.Application.Messaging;
+using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Quotes.CreateQuote;
 using UnderwritingSandbox.Application.Sanctions;
@@ -33,6 +37,8 @@ using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.MaximumLineSize;
 using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
+using UnderwritingSandbox.Infrastructure.Policies;
+using UnderwritingSandbox.Infrastructure.Portfolio;
 using UnderwritingSandbox.Infrastructure.Quotes;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
 using UnderwritingSandbox.Infrastructure.Sanctions;
@@ -66,8 +72,9 @@ builder.Services.AddHostedService<BindOutboxDispatcher>();
 builder.Services.AddOptions<UnderwritingKafkaOptions>()
     .BindConfiguration(UnderwritingKafkaOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers) && !string.IsNullOrWhiteSpace(options.Topic)
-        && !string.IsNullOrWhiteSpace(options.AuditGroupId),
-        "Kafka requires bootstrap servers, a topic and an audit consumer group ID.")
+        && !string.IsNullOrWhiteSpace(options.AuditGroupId) && !string.IsNullOrWhiteSpace(options.PortfolioGroupId)
+        && options.AuditGroupId != options.PortfolioGroupId,
+        "Kafka requires bootstrap servers, a topic and distinct audit and portfolio consumer group IDs.")
     .ValidateOnStart();
 builder.Services.AddSingleton<UnderwritingKafkaPublisher>();
 builder.Services.AddScoped<UnderwritingOutboxDispatch>();
@@ -95,6 +102,21 @@ builder.Services.AddSingleton<IMongoDatabase>(services =>
     return services.GetRequiredService<IMongoClient>().GetDatabase(options.DatabaseName);
 });
 builder.Services.AddSingleton<MongoQuoteReadModel>();
+builder.Services.AddSingleton<MongoPortfolioReadModel>();
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    var configuration = ConfigurationOptions.Parse(builder.Configuration.GetConnectionString("Redis")
+        ?? throw new InvalidOperationException("ConnectionStrings:Redis is required."));
+    configuration.AbortOnConnectFail = false;
+    configuration.ConnectRetry = 0;
+    configuration.ConnectTimeout = 1_000;
+    configuration.AsyncTimeout = 1_000;
+    configuration.BacklogPolicy = BacklogPolicy.FailFast;
+    options.ConfigurationOptions = configuration;
+    options.InstanceName = "underwriting:";
+});
+builder.Services.AddSingleton<CachedPortfolioTotals>();
+builder.Services.AddHostedService<PortfolioPolicyBoundConsumer>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<AddQuoteOptionHandler>();
@@ -118,6 +140,7 @@ builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
 builder.Services.AddScoped<IAuditTrailQuery, EfAuditTrailQuery>();
+builder.Services.AddScoped<IIssuedPolicyQuery, EfIssuedPolicyQuery>();
 builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
 builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, UnderwritingAuthorityOptionsValidator>();
 builder.Services.AddOptions<UnderwritingAuthorityOptions>()
@@ -203,9 +226,11 @@ app.MapLicensingEndpoints();
 app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 app.MapAuditEndpoints();
+app.MapPortfolioEndpoints();
 app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
 app.MapBindEndpoints();
+app.MapPolicyEndpoints();
 if (app.Services.GetRequiredService<IOptions<BindRabbitMqOptions>>().Value.EnableDeadLetterReplay)
     app.MapBindDeadLetterEndpoints();
 

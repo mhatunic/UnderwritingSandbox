@@ -1,0 +1,49 @@
+@let result = state();
+<section aria-labelledby="policy-list-title">
+  <header class="policy-list-header">
+    <h2 id="policy-list-title">Izdane police</h2>
+    <button type="button" (click)="refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+  </header>
+
+  @if (result.kind === 'loading') {
+    <p role="status">Učitavam police…</p>
+  } @else if (result.kind === 'error') {
+    <p class="error-message" role="alert">Nije moguće učitati police. Pokušaj osvježiti listu.</p>
+  } @else if (result.policies.length === 0) {
+    <p role="status">Trenutno nema izdanih polica.</p>
+  } @else {
+    <div class="table-container">
+      <table aria-labelledby="policy-list-title">
+        <thead>
+          <tr>
+            <th scope="col">Polisa</th>
+            <th scope="col">Osiguranik</th>
+            <th scope="col">Broker</th>
+            <th scope="col">Izdata (UTC)</th>
+            <th scope="col" class="policy-limit">Ugovoreni limit</th>
+            <th scope="col">Submission</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (policy of result.policies; track policy.policyId) {
+            <tr>
+              <td>#{{ policy.policyId }}</td>
+              <td>{{ policy.insuredName }}</td>
+              <td>{{ policy.brokerName }}</td>
+              <td><time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }}</time></td>
+              <td class="policy-limit">{{ policy.boundLimit | number:'1.2-2' }}</td>
+              <td>
+                <a class="policy-submission-link" [routerLink]="['/submissions', policy.submissionId, 'bind']"
+                  [queryParams]="{ quote: policy.quoteId, option: policy.quoteOptionId }"
+                  [attr.aria-label]="'Otvori submission #' + policy.submissionId + ', Bind za opciju #' + policy.quoteOptionId">
+                  Otvori submission #{{ policy.submissionId }} <span aria-hidden="true">→</span>
+                </a>
+                <small>Bind opcija #{{ policy.quoteOptionId }}</small>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
