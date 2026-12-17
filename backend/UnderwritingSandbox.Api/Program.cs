@@ -10,6 +10,7 @@ using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.MaximumLineSize;
+using UnderwritingSandbox.Api.Portfolio;
 using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
@@ -67,8 +68,9 @@ builder.Services.AddHostedService<BindOutboxDispatcher>();
 builder.Services.AddOptions<UnderwritingKafkaOptions>()
     .BindConfiguration(UnderwritingKafkaOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers) && !string.IsNullOrWhiteSpace(options.Topic)
-        && !string.IsNullOrWhiteSpace(options.AuditGroupId),
-        "Kafka requires bootstrap servers, a topic and an audit consumer group ID.")
+        && !string.IsNullOrWhiteSpace(options.AuditGroupId) && !string.IsNullOrWhiteSpace(options.PortfolioGroupId)
+        && options.AuditGroupId != options.PortfolioGroupId,
+        "Kafka requires bootstrap servers, a topic and distinct audit and portfolio consumer group IDs.")
     .ValidateOnStart();
 builder.Services.AddSingleton<UnderwritingKafkaPublisher>();
 builder.Services.AddScoped<UnderwritingOutboxDispatch>();
@@ -97,6 +99,7 @@ builder.Services.AddSingleton<IMongoDatabase>(services =>
 });
 builder.Services.AddSingleton<MongoQuoteReadModel>();
 builder.Services.AddSingleton<MongoPortfolioReadModel>();
+builder.Services.AddHostedService<PortfolioPolicyBoundConsumer>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<AddQuoteOptionHandler>();

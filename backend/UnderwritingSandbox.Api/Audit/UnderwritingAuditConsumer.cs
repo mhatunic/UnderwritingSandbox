@@ -1,8 +1,7 @@
-using System.Text.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Audit;
-using UnderwritingSandbox.Application.Events;
+using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Infrastructure.Messaging;
 
 namespace UnderwritingSandbox.Api.Audit;
@@ -53,7 +52,7 @@ internal sealed class UnderwritingAuditConsumer(IServiceScopeFactory scopeFactor
                 var record = consumer.Consume(stoppingToken);
                 try
                 {
-                    var @event = ReadEvent(record.Message);
+                    var @event = UnderwritingKafkaEventReader.Read(record.Message);
                     await using (var scope = scopeFactory.CreateAsyncScope())
                     {
                         var store = scope.ServiceProvider.GetRequiredService<IAuditEntryStore>();
@@ -81,26 +80,5 @@ internal sealed class UnderwritingAuditConsumer(IServiceScopeFactory scopeFactor
                 logger.LogDebug(exception, "Could not close the Kafka audit consumer cleanly.");
             }
         }
-    }
-
-    private static UnderwritingEvent<JsonElement> ReadEvent(Message<string, string> message)
-    {
-        if (message.Value is null)
-            throw new JsonException("The underwriting event is missing its JSON value.");
-
-        using var document = JsonDocument.Parse(message.Value);
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version)
-            || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1)
-            throw new JsonException("Unsupported underwriting event version. The audit consumer expects version 1.");
-
-        var @event = root.Deserialize<UnderwritingEvent<JsonElement>>(JsonSerializerOptions.Web);
-        if (@event is null || @event.EventId == Guid.Empty || @event.SubmissionId <= 0
-            || @event.OccurredAt == default || string.IsNullOrWhiteSpace(@event.EventType)
-            || string.IsNullOrWhiteSpace(@event.ActorId) || @event.Payload.ValueKind != JsonValueKind.Object
-            || message.Key != @event.PartitionKey)
-            throw new JsonException("The underwriting event has an invalid envelope or partition key.");
-
-        return @event;
     }
 }
