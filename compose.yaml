@@ -29,6 +29,11 @@ services:
       retries: 10
       start_period: 10s
 
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+
   rabbitmq:
     image: rabbitmq:4.2-management
     hostname: rabbitmq
@@ -101,6 +106,7 @@ services:
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
       MongoReadModel__ConnectionString: "mongodb://mongodb:27017"
+      ConnectionStrings__Redis: "redis:6379"
       Kafka__BootstrapServers: "kafka:29092"
       RabbitMq__HostName: "rabbitmq"
       RabbitMq__UserName: ${RABBITMQ_USER:-underwriting}

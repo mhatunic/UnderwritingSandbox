@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
+using StackExchange.Redis;
 using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Audit;
 using UnderwritingSandbox.Api.Binds;
@@ -99,6 +100,19 @@ builder.Services.AddSingleton<IMongoDatabase>(services =>
 });
 builder.Services.AddSingleton<MongoQuoteReadModel>();
 builder.Services.AddSingleton<MongoPortfolioReadModel>();
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    var configuration = ConfigurationOptions.Parse(builder.Configuration.GetConnectionString("Redis")
+        ?? throw new InvalidOperationException("ConnectionStrings:Redis is required."));
+    configuration.AbortOnConnectFail = false;
+    configuration.ConnectRetry = 0;
+    configuration.ConnectTimeout = 1_000;
+    configuration.AsyncTimeout = 1_000;
+    configuration.BacklogPolicy = BacklogPolicy.FailFast;
+    options.ConfigurationOptions = configuration;
+    options.InstanceName = "underwriting:";
+});
+builder.Services.AddSingleton<CachedPortfolioTotals>();
 builder.Services.AddHostedService<PortfolioPolicyBoundConsumer>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
@@ -208,6 +222,7 @@ app.MapLicensingEndpoints();
 app.MapSanctionsEndpoints();
 app.MapSubmissionEndpoints(brokerCheckRegion);
 app.MapAuditEndpoints();
+app.MapPortfolioEndpoints();
 app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
 app.MapBindEndpoints();
