@@ -1,3 +1,4 @@
+using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Domain.Quotes;
 
 namespace UnderwritingSandbox.Application.Quotes.CreateQuote;
@@ -10,6 +11,6 @@ public abstract record CreateQuoteResult
 {
     public sealed record Created(Quote Quote) : CreateQuoteResult;
     public sealed record SubmissionNotFound : CreateQuoteResult;
-    public sealed record BlockedByControls : CreateQuoteResult;
+    public sealed record BlockedByControls(ControlsReport Report) : CreateQuoteResult;
     public sealed record Invalid(Dictionary<string, string[]> Errors) : CreateQuoteResult;
 }

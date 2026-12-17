@@ -3,7 +3,7 @@ import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 
-import { SubmissionControls } from '../submissions/submission-controls';
+import { SubmissionControls, visibleControlChecks } from '../submissions/submission-controls';
 import { SubmissionService } from '../submissions/submission.service';
 
 type BindCheckState =
@@ -25,6 +25,11 @@ export class QuoteBindCheck implements OnInit {
   readonly quoteId = input.required<number>();
   readonly quoteOptionId = input.required<number>();
   protected readonly state = signal<BindCheckState>({ kind: 'idle' });
+
+  protected readonly checks = computed(() => {
+    const state = this.state();
+    return state.kind === 'success' ? visibleControlChecks(state.report.checks) : [];
+  });
 
   readonly blockedReason = computed(() => {
     const state = this.state();

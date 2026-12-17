@@ -7,7 +7,7 @@ import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, startW
 
 import { Submission } from './submission';
 import { SubmissionAudit } from './submission-audit';
-import { SubmissionControlCheck, SubmissionControls } from './submission-controls';
+import { SubmissionControlCheck, SubmissionControls, visibleControlChecks } from './submission-controls';
 import { SubmissionService } from './submission.service';
 import { RiskLocationEditor } from './risk-location-editor';
 import { SanctionsReviewState } from './sanctions-hit';
@@ -69,9 +69,9 @@ export class SubmissionDetailPage implements OnInit {
     Failed: 'Red',
     NotApplicable: 'Not applicable',
   };
-  private readonly checks = computed(() => {
+  protected readonly checks = computed(() => {
     const detail = this.state();
-    return detail.kind === 'success' ? detail.controls?.checks ?? [] : [];
+    return detail.kind === 'success' ? visibleControlChecks(detail.controls?.checks ?? []) : [];
   });
   protected readonly locationChecks = computed(() => {
     const byLocation = new Map<number, SubmissionControlCheck[]>();

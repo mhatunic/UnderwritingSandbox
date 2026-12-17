@@ -11,7 +11,7 @@ public abstract record AddQuoteOptionResult
     public sealed record Added(QuoteOption Option) : AddQuoteOptionResult;
     public sealed record Invalid(Dictionary<string, string[]> Errors) : AddQuoteOptionResult;
     public sealed record NotFound : AddQuoteOptionResult;
-    public sealed record BlockedByControls : AddQuoteOptionResult;
+    public sealed record BlockedByControls(ControlsReport Report) : AddQuoteOptionResult;
 }
 
 public sealed class AddQuoteOptionHandler(ISubmissionRepository submissions, IQuoteRepository quotes,
@@ -34,7 +34,7 @@ public sealed class AddQuoteOptionHandler(ISubmissionRepository submissions, IQu
         if (submission is null)
             return new AddQuoteOptionResult.NotFound();
 
-        var context = new ControlContext(submission, brokerRegion, ControlStage.Quote);
+        var context = new ControlContext(submission, brokerRegion, ControlStage.Quote, ProposedOptionLimit: limit);
         var report = await controls.EvaluateAsync(context, cancellationToken);
         var actorId = authority.GetUnderwriter() is { } underwriter ? $"demo:underwriter:{underwriter.Id}" : "system:quote-api";
         var evaluation = ControlsEvaluatedEvent.Create(context, report, actorId, timeProvider.GetUtcNow());
@@ -42,7 +42,7 @@ public sealed class AddQuoteOptionHandler(ISubmissionRepository submissions, IQu
         if (report.OverallStatus == ControlStatus.Failed)
         {
             await quotes.SaveControlsEvaluationAsync(evaluation, cancellationToken);
-            return new AddQuoteOptionResult.BlockedByControls();
+            return new AddQuoteOptionResult.BlockedByControls(report);
         }
 
         var option = quote.AddOption(premium!.Value, limit!.Value, deductible!.Value);
