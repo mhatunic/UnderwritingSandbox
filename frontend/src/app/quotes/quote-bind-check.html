@@ -19,7 +19,7 @@
   <div aria-live="polite">
     @if (checkState.kind === 'success') {
       <ul class="bind-checks" role="list">
-        @for (item of checkState.report.checks; track $index) {
+        @for (item of checks(); track $index) {
           <li class="bind-check">
             <div class="bind-check-heading">
               <strong>{{ item.code }}</strong>

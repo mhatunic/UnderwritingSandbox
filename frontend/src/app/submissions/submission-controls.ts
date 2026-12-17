@@ -17,3 +17,7 @@ export interface SubmissionControls {
   overallStatus: ControlStatus;
   checks: SubmissionControlCheck[];
 }
+
+export function visibleControlChecks(checks: readonly SubmissionControlCheck[]): SubmissionControlCheck[] {
+  return checks.filter(check => check.code !== 'MAXIMUM_LINE_SIZE' || check.status !== 'Passed');
+}

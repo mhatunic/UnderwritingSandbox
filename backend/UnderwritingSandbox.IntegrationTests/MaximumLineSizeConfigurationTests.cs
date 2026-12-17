@@ -92,7 +92,7 @@ public sealed class MaximumLineSizeConfigurationTests(PostgreSqlFixture database
 
         var oversized = new { premium = 2_000, limit = 120_000, deductible = 100 };
         using var rejectedQuote = await client.PostAsJsonAsync(root + "/quotes", oversized);
-        Assert.Equal(HttpStatusCode.Conflict, rejectedQuote.StatusCode);
+        await AssertLineConflictAsync(rejectedQuote, "Quote nije kreiran");
         Assert.False(await context.Quotes.AnyAsync(row => row.SubmissionId == submission.Id));
 
         using var created = await client.PostAsJsonAsync(root + "/quotes",
@@ -103,7 +103,7 @@ public sealed class MaximumLineSizeConfigurationTests(PostgreSqlFixture database
 
         var quotePath = $"{root}/quotes/{response.Id}";
         using var rejectedOption = await client.PostAsJsonAsync(quotePath + "/options", oversized);
-        Assert.Equal(HttpStatusCode.Conflict, rejectedOption.StatusCode);
+        await AssertLineConflictAsync(rejectedOption, "Opcija nije dodana");
 
         var quote = await context.Quotes.Include(row => row.Options).SingleAsync(row => row.Id == response.Id);
         Assert.Equal(100_000m, Assert.Single(quote.Options).Limit);
@@ -142,6 +142,14 @@ public sealed class MaximumLineSizeConfigurationTests(PostgreSqlFixture database
             report => AssertLineOutcome(report, "Bind", "Failed", quote.Id, second.Id));
     }
 
+    private static async Task AssertLineConflictAsync(HttpResponseMessage response, string action)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ConflictResponse>();
+        Assert.NotNull(body);
+        Assert.Equal($"{action}. Naš udio u limitu (72000) premašuje maksimalnu liniju (60000).", body.Message);
+    }
+
     private static void AssertLineOutcome(ControlsEvaluatedV1 report, string stage, string status,
         int? quoteId, int? optionId)
     {
@@ -152,6 +160,7 @@ public sealed class MaximumLineSizeConfigurationTests(PostgreSqlFixture database
         Assert.Equal(status, Assert.Single(report.Checks, check => check.Code == "MAXIMUM_LINE_SIZE").Status);
     }
 
+    private sealed record ConflictResponse(string Message);
     private sealed record IdResponse(int Id);
     private sealed record BindResponse(int RequestId);
     private sealed record SanctionsReviewResponse(string Snapshot);

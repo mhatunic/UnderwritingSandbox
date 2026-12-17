@@ -4,7 +4,9 @@ namespace UnderwritingSandbox.Application.Controls;
 
 public sealed class MaximumLineSizeRule(IMaximumLineSizeLookup lookup) : ISubmissionControl
 {
-    public string Code => "MAXIMUM_LINE_SIZE";
+    public const string RuleCode = "MAXIMUM_LINE_SIZE";
+
+    public string Code => RuleCode;
 
     public Task<IReadOnlyList<ControlCheckResult>> EvaluateAsync(ControlContext context)
     {

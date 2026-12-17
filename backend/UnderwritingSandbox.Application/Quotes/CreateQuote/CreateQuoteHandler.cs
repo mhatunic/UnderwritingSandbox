@@ -29,7 +29,7 @@ public sealed class CreateQuoteHandler(
         if (report.OverallStatus == ControlStatus.Failed)
         {
             await quotes.SaveControlsEvaluationAsync(evaluation, cancellationToken);
-            return new CreateQuoteResult.BlockedByControls();
+            return new CreateQuoteResult.BlockedByControls(report);
         }
 
         var quote = new Quote(submission.Id, request.Premium!.Value, request.Limit!.Value, request.Deductible!.Value,

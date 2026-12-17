@@ -1,7 +1,9 @@
 using MongoDB.Driver;
+using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Messaging;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Quotes.CreateQuote;
+using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Infrastructure.Quotes;
 
@@ -56,10 +58,7 @@ internal static class QuoteEndpoints
             {
                 CreateQuoteResult.Invalid invalid => Results.ValidationProblem(invalid.Errors),
                 CreateQuoteResult.SubmissionNotFound => Results.NotFound(new { message = "Submission nije pronađen." }),
-                CreateQuoteResult.BlockedByControls => Results.Conflict(new
-                {
-                    message = "Quote nije kreiran jer kontrole za Quote imaju rezultat Failed. Osvježi detalje i pregledaj kontrole."
-                }),
+                CreateQuoteResult.BlockedByControls blocked => QuoteControlsConflict(blocked.Report, "Quote nije kreiran"),
                 CreateQuoteResult.Created created => Results.Json(ToResponse(created.Quote),
                     statusCode: StatusCodes.Status201Created),
                 _ => throw new InvalidOperationException("Unknown quote creation result.")
@@ -79,10 +78,7 @@ internal static class QuoteEndpoints
                     statusCode: StatusCodes.Status201Created),
                 AddQuoteOptionResult.Invalid invalid => Results.ValidationProblem(invalid.Errors),
                 AddQuoteOptionResult.NotFound => Results.NotFound(new { message = "Quote nije pronađen za ovaj submission." }),
-                AddQuoteOptionResult.BlockedByControls => Results.Conflict(new
-                {
-                    message = "Opcija nije dodana jer kontrole za Quote imaju rezultat Failed. Osvježi detalje i pregledaj kontrole."
-                }),
+                AddQuoteOptionResult.BlockedByControls blocked => QuoteControlsConflict(blocked.Report, "Opcija nije dodana"),
                 _ => throw new InvalidOperationException("Unknown quote option result.")
             };
         });
@@ -106,6 +102,17 @@ internal static class QuoteEndpoints
                 _ => throw new InvalidOperationException("Unknown rate change override result.")
             };
         });
+    }
+
+    private static IResult QuoteControlsConflict(ControlsReport report, string action)
+    {
+        var lineSizeFailure = report.Checks.FirstOrDefault(check =>
+            check.Code == MaximumLineSizeRule.RuleCode && check.Result.Status == ControlStatus.Failed);
+        var message = lineSizeFailure is null
+            ? $"{action} jer kontrole za Quote imaju rezultat Failed. Osvježi detalje i pregledaj kontrole."
+            : $"{action}. {lineSizeFailure.Result.Message}";
+
+        return Results.Conflict(new { message });
     }
 
     private static object ToResponse(Quote quote) => new
