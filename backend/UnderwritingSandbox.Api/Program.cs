@@ -33,6 +33,7 @@ using UnderwritingSandbox.Infrastructure.Licensing;
 using UnderwritingSandbox.Infrastructure.MaximumLineSize;
 using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
+using UnderwritingSandbox.Infrastructure.Portfolio;
 using UnderwritingSandbox.Infrastructure.Quotes;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
 using UnderwritingSandbox.Infrastructure.Sanctions;
@@ -95,6 +96,7 @@ builder.Services.AddSingleton<IMongoDatabase>(services =>
     return services.GetRequiredService<IMongoClient>().GetDatabase(options.DatabaseName);
 });
 builder.Services.AddSingleton<MongoQuoteReadModel>();
+builder.Services.AddSingleton<MongoPortfolioReadModel>();
 builder.Services.AddHealthChecks()
     .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<AddQuoteOptionHandler>();
