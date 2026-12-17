@@ -21,7 +21,8 @@ public sealed class CreateQuoteHandler(
         if (submission is null)
             return new CreateQuoteResult.SubmissionNotFound();
 
-        var context = new ControlContext(submission, request.BrokerRegion, ControlStage.Quote);
+        var context = new ControlContext(submission, request.BrokerRegion, ControlStage.Quote,
+            ProposedOptionLimit: request.Limit);
         var report = await controls.EvaluateAsync(context, cancellationToken);
         var actorId = authority.GetUnderwriter() is { } underwriter ? $"demo:underwriter:{underwriter.Id}" : "system:quote-api";
         var evaluation = ControlsEvaluatedEvent.Create(context, report, actorId, timeProvider.GetUtcNow());

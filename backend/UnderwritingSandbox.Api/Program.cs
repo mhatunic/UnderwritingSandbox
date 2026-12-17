@@ -113,6 +113,7 @@ builder.Services.AddScoped<ISubmissionControl, RiskLocationCountryRule>();
 builder.Services.AddScoped<ISubmissionControl, SanctionsScreeningRule>();
 builder.Services.AddScoped<ISubmissionControl, QuotePricingRule>();
 builder.Services.AddScoped<ISubmissionControl, UnderwritingAuthorityRule>();
+builder.Services.AddScoped<ISubmissionControl, MaximumLineSizeRule>();
 builder.Services.AddScoped<ControlsEngine>();
 builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
