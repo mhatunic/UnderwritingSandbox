@@ -1,0 +1,29 @@
+.policy-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.policy-list-header h2 {
+  margin: 0;
+}
+
+.policy-limit {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.policy-submission-link {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+td small {
+  display: block;
+  margin-top: 3px;
+  color: #52667a;
+}

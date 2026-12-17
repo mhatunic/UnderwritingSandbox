@@ -5,6 +5,7 @@ using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Events;
+using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 using Xunit.Abstractions;
 
@@ -25,6 +26,7 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
 
         using var client = fixture.CreateClient();
         var (submissionId, brokerId, quoteId, firstOptionId, optionId) = await CreateEligibleQuoteAsync(client);
+        Assert.Empty(await GetAsync<IssuedPolicy[]>(client, "/api/policies"));
         await using var context = fixture.CreateContext();
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {
@@ -67,6 +69,9 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
         Assert.Equal(request.CompletedAt, policy.IssuedAt);
         Assert.Equal(request.CompletedAt, inbox.ProcessedAt);
         Assert.Equal(outbox.MessageId, inbox.MessageId);
+        var listedPolicy = Assert.Single(await GetAsync<IssuedPolicy[]>(client, "/api/policies"));
+        Assert.Equal(new IssuedPolicy(policy.Id, "Bind E2E Test Customer", "Adria Brokers", policy.IssuedAt,
+            120_000m, submissionId, quoteId, optionId), listedPolicy);
 
         var pending = await context.UnderwritingOutboxMessages.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
         Assert.Equal(7, pending.Count);
