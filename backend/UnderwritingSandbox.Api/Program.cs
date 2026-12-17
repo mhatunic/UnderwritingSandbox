@@ -9,6 +9,7 @@ using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Api.Licensing;
+using UnderwritingSandbox.Api.MaximumLineSize;
 using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
@@ -29,6 +30,7 @@ using UnderwritingSandbox.Infrastructure.Binds;
 using UnderwritingSandbox.Infrastructure.Brokers;
 using UnderwritingSandbox.Infrastructure.Insureds;
 using UnderwritingSandbox.Infrastructure.Licensing;
+using UnderwritingSandbox.Infrastructure.MaximumLineSize;
 using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.Quotes;
@@ -134,6 +136,12 @@ builder.Services.AddSingleton<IInsurerLegalEntityCatalog>(services =>
 builder.Services.AddSingleton<IUnderwriterLocationProvider>(services =>
     new ConfiguredUnderwriterLocationProvider(services.GetRequiredService<IOptions<LicensingOptions>>().Value));
 builder.Services.AddScoped<CheckLicensingHandler>();
+builder.Services.AddSingleton<IValidateOptions<MaximumLineSizeOptions>, MaximumLineSizeOptionsValidator>();
+builder.Services.AddOptions<MaximumLineSizeOptions>()
+    .BindConfiguration(MaximumLineSizeOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
+    .ValidateOnStart();
+builder.Services.AddSingleton<IMaximumLineSizeLookup>(services =>
+    new ConfiguredMaximumLineSizeLookup(services.GetRequiredService<IOptions<MaximumLineSizeOptions>>().Value));
 builder.Services.AddOptions<RiskLocationCountryOptions>()
     .BindConfiguration(RiskLocationCountryOptions.SectionName, binder => binder.ErrorOnUnknownConfiguration = true)
     .Validate(options => options.Countries is { Count: > 0 } && options.Countries.All(rule =>
