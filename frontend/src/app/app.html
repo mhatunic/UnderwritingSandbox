@@ -12,7 +12,9 @@
       <a routerLink="/new-submission" routerLinkActive="active" ariaCurrentWhenActive="page">New submission</a>
       <a routerLink="/policies" routerLinkActive="active" ariaCurrentWhenActive="page">Policies</a>
       <a routerLink="/customer-review" routerLinkActive="active" ariaCurrentWhenActive="page">Customer review</a>
-      <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Dashboard</a>
+      @if (portfolioDashboardEnabled$ | async) {
+        <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Dashboard</a>
+      }
       <a routerLink="/demo-referrals" routerLinkActive="active" ariaCurrentWhenActive="page">Demo Referrals</a>
     </nav>
 
