@@ -4,6 +4,7 @@ import { CreateSubmissionPage } from './submissions/create-submission';
 import { SubmissionDetailPage } from './submissions/submission-detail';
 import { CustomerReviewPage } from './customers/customer-review';
 import { DemoReferrals } from './quotes/demo-referrals';
+import { portfolioDashboardGuard } from './portfolio/portfolio-dashboard.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'submission-list', pathMatch: 'full' },
@@ -21,6 +22,7 @@ export const routes: Routes = [
   {
     path: 'dashboard',
     title: 'Dashboard',
+    canMatch: [portfolioDashboardGuard],
     loadComponent: () => import('./portfolio/portfolio-dashboard').then(page => page.PortfolioDashboard),
   },
   { path: '**', redirectTo: 'submission-list' },

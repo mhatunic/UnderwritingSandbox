@@ -13,6 +13,9 @@
     "target": "http://127.0.0.1:5181",
     "pathRewrite": { "^/api": "" }
   },
+  "/api/features": {
+    "target": "http://127.0.0.1:5181"
+  },
   "/api/portfolio/limits": {
     "target": "http://127.0.0.1:5181"
   },
