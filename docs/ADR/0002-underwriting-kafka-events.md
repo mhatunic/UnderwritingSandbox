@@ -37,7 +37,7 @@ ishod. Obični GET pregledi kontrola ne proizvode događaje poslovne odluke.
 PostgreSQL outbox će držati događaje uz pripadajuće poslovne upise do objave.
 RabbitMQ i dalje isporučuje `bind.requested` workeru. Audit i dashboard će
 čitati Kafku kao dvije odvojene grupe, `underwriting-audit` i
-`underwriting-dashboard`, svaka sa svojim offsetima.
+`underwriting-portfolio`, svaka sa svojim offsetima.
 
 ## Lokalno okruženje
 
@@ -47,3 +47,5 @@ koriste `kafka:29092`, a klijenti na hostu `127.0.0.1:9092`. Named volume
 `kafka-init` nakon healthchecka kreira topic s retentionom od 30 dana.
 Replay može obuhvatiti historiju koju Kafka još čuva. Retention Kafka topica
 je odvojen od pravila zadržavanja trajnih audit zapisa.
+
+[Operativni postupak za replay Portfolio Dashboarda](../portfolio-kafka-replay.md)
