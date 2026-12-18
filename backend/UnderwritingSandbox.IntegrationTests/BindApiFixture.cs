@@ -46,10 +46,6 @@ public sealed class BindApiFixture : IAsyncLifetime
     {
         _kafka = CreateKafka();
         await Task.WhenAll(_database.InitializeAsync(), _rabbitMq.StartAsync(), _mongo.StartAsync(), _kafka.StartAsync());
-
-        _api = new BindApiFactory(_database.ConnectionString, _rabbitMq.Hostname,
-            _rabbitMq.GetMappedPublicPort(RabbitPort),
-            $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}", KafkaBootstrapServers, _failures);
     }
 
     private KafkaContainer Kafka => _kafka ?? throw new InvalidOperationException("Kafka has not been initialized.");
@@ -73,8 +69,22 @@ public sealed class BindApiFixture : IAsyncLifetime
         (_api ?? throw new InvalidOperationException("The Bind API fixture has not been initialized."))
         .Services.GetRequiredService<IMongoDatabase>();
 
-    public HttpClient CreateClient() =>
-        (_api ?? throw new InvalidOperationException("The Bind API fixture has not been initialized.")).CreateClient();
+    public HttpClient CreateClient()
+    {
+        _api ??= new BindApiFactory(_database.ConnectionString, _rabbitMq.Hostname,
+            _rabbitMq.GetMappedPublicPort(RabbitPort),
+            $"mongodb://{_mongo.Hostname}:{_mongo.GetMappedPublicPort(MongoPort)}", KafkaBootstrapServers, _failures);
+        return _api.CreateClient();
+    }
+
+    public async Task StopApiAsync()
+    {
+        if (_api is null)
+            return;
+
+        await _api.DisposeAsync();
+        _api = null;
+    }
 
     public UnderwritingDbContext CreateContext() => _database.CreateContext();
 
@@ -82,8 +92,7 @@ public sealed class BindApiFixture : IAsyncLifetime
     {
         try
         {
-            if (_api is not null)
-                await _api.DisposeAsync();
+            await StopApiAsync();
         }
         finally
         {
