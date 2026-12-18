@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.Hosting;
@@ -16,6 +17,18 @@ namespace UnderwritingSandbox.IntegrationTests;
 
 public sealed class PortfolioDashboardApiTests(PostgreSqlFixture postgres) : IClassFixture<PostgreSqlFixture>
 {
+    [Fact]
+    public async Task DisabledDashboardReportsTheFlagAndRejectsDirectRequestsBeforeResolvingTheReadModel()
+    {
+        await using var api = new PortfolioApiFactory(postgres.ConnectionString);
+        using var http = api.CreateClient();
+
+        await AssertFeatureAsync(http, expected: false);
+        using var response = await http.GetAsync("/api/portfolio/limits");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
     [Fact]
     public async Task DashboardCachesTotalsForSixtySecondsAndReadsMongoWhenRedisIsUnavailable()
     {
@@ -36,8 +49,9 @@ public sealed class PortfolioDashboardApiTests(PostgreSqlFixture postgres) : ICl
 
         var mongoConnection = $"mongodb://{mongo.Hostname}:{mongo.GetMappedPublicPort(mongoPort)}";
         var redisConnection = $"{redis.Hostname}:{redis.GetMappedPublicPort(redisPort)}";
-        await using var api = new PortfolioApiFactory(postgres.ConnectionString, mongoConnection, redisConnection);
+        await using var api = new PortfolioApiFactory(postgres.ConnectionString, mongoConnection, redisConnection, enabled: true);
         using var http = api.CreateClient();
+        await AssertFeatureAsync(http, expected: true);
         using var redisClient = await ConnectionMultiplexer.ConnectAsync(redisConnection);
         var cache = redisClient.GetDatabase();
         var portfolio = new MongoPortfolioReadModel(api.Services.GetRequiredService<IMongoDatabase>());
@@ -79,10 +93,30 @@ public sealed class PortfolioDashboardApiTests(PostgreSqlFixture postgres) : ICl
         }
     }
 
-    private sealed class PortfolioApiFactory(string postgres, string mongo, string redis) : WebApplicationFactory<Program>
+    private static async Task AssertFeatureAsync(HttpClient http, bool expected)
+    {
+        using var response = await http.GetAsync("/api/features");
+        response.EnsureSuccessStatusCode();
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var features = await response.Content.ReadFromJsonAsync<Dictionary<string, bool>>();
+        Assert.NotNull(features);
+        Assert.Equal(expected, features["portfolioDashboardEnabled"]);
+    }
+
+    private sealed class PortfolioApiFactory(string postgres, string? mongo = null, string? redis = null,
+        bool enabled = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureTestServices(services => services.RemoveAll<IHostedService>());
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+                if (!enabled)
+                {
+                    services.RemoveAll<CachedPortfolioTotals>();
+                    services.AddSingleton<CachedPortfolioTotals>(_ =>
+                        throw new InvalidOperationException("A disabled dashboard must not resolve the read service."));
+                }
+            });
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
@@ -91,8 +125,9 @@ public sealed class PortfolioDashboardApiTests(PostgreSqlFixture postgres) : ICl
                 {
                     [HostDefaults.EnvironmentKey] = "Testing",
                     ["ConnectionStrings:Underwriting"] = postgres,
-                    ["ConnectionStrings:Redis"] = redis,
-                    ["MongoReadModel:ConnectionString"] = mongo
+                    ["ConnectionStrings:Redis"] = redis ?? "127.0.0.1:1",
+                    ["MongoReadModel:ConnectionString"] = mongo ?? "mongodb://127.0.0.1:1",
+                    ["Features:PortfolioDashboardEnabled"] = enabled ? "true" : "false"
                 }));
             return base.CreateHost(builder);
         }
