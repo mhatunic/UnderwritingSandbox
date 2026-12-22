@@ -67,6 +67,9 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.Property<int>("BindRequestId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("FileClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -139,11 +142,20 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DocumentFileName")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("DueAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("PolicyId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Rationale")
+                        .HasColumnType("text");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -544,6 +556,20 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("UnderwritingOutboxMessages", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.PostBind.PostBindTaskDocument", b =>
+                {
+                    b.Property<int>("TaskId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("TaskId");
+
+                    b.ToTable("PostBindTaskDocuments", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Binds.BindRequest", b =>
                 {
                     b.HasOne("UnderwritingSandbox.Domain.Quotes.QuoteOption", null)
@@ -678,6 +704,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.HasOne("UnderwritingSandbox.Domain.Binds.BindRequest", null)
                         .WithMany()
                         .HasForeignKey("BindRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Infrastructure.PostBind.PostBindTaskDocument", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.PostBind.PostBindTask", null)
+                        .WithOne()
+                        .HasForeignKey("UnderwritingSandbox.Infrastructure.PostBind.PostBindTaskDocument", "TaskId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -7,6 +7,7 @@ using UnderwritingSandbox.Domain.PostBind;
 using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Infrastructure.Audit;
 using UnderwritingSandbox.Infrastructure.Messaging;
+using UnderwritingSandbox.Infrastructure.PostBind;
 using UnderwritingSandbox.Infrastructure.Quotes;
 
 namespace UnderwritingSandbox.Infrastructure.Persistence;
@@ -18,6 +19,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<BindRequest> BindRequests => Set<BindRequest>();
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<PostBindTask> PostBindTasks => Set<PostBindTask>();
+    public DbSet<PostBindTaskDocument> PostBindTaskDocuments => Set<PostBindTaskDocument>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
     public DbSet<UnderwritingOutboxMessage> UnderwritingOutboxMessages => Set<UnderwritingOutboxMessage>();
@@ -115,6 +117,7 @@ public sealed class UnderwritingDbContext : DbContext
             entity.ToTable("Policies");
             entity.HasKey(policy => policy.Id);
             entity.Property(policy => policy.Id).ValueGeneratedOnAdd();
+            entity.Property(policy => policy.FileClosedAt).HasField("_fileClosedAt");
             entity.HasOne<BindRequest>().WithOne().HasForeignKey<Policy>(policy => policy.BindRequestId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
@@ -125,9 +128,23 @@ public sealed class UnderwritingDbContext : DbContext
             entity.HasKey(task => task.Id);
             entity.Property(task => task.Id).ValueGeneratedOnAdd();
             entity.Property(task => task.Type).HasConversion<string>();
+            entity.Property(task => task.CompletedAt).HasField("_completedAt");
+            entity.Property(task => task.Rationale).HasField("_rationale");
+            entity.Property(task => task.DocumentFileName).HasField("_documentFileName");
             entity.HasOne<Policy>().WithMany().HasForeignKey(task => task.PolicyId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(task => new { task.PolicyId, task.Type }).IsUnique();
+        });
+
+        modelBuilder.Entity<PostBindTaskDocument>(entity =>
+        {
+            entity.ToTable("PostBindTaskDocuments");
+            entity.HasKey(document => document.TaskId);
+            entity.Property(document => document.TaskId).ValueGeneratedNever();
+            entity.Property(document => document.Content).HasColumnType("bytea").IsRequired();
+            entity.HasOne<PostBindTask>().WithOne()
+                .HasForeignKey<PostBindTaskDocument>(document => document.TaskId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<InboxMessage>(entity =>
