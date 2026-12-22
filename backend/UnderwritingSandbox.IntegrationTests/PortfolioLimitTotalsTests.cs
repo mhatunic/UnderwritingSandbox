@@ -98,7 +98,7 @@ public sealed class PortfolioLimitTotalsTests(BindApiFixture fixture) : IClassFi
             await context.SaveChangesAsync(token);
 
             BindEvaluation outcome = approved
-                ? new BindEvaluation.Approved(submission.Id, quote.Id, region, classOfBusiness, option.Limit)
+                ? new BindEvaluation.Approved(submission.Id, quote.Id, region, classOfBusiness, option.Limit, option.Premium)
                 : new BindEvaluation.Rejected(["Rejected by test control"]);
             Assert.True(await store.TrySaveOutcomeAsync(request, $"portfolio-test-{request.Id}", outcome, token));
         }

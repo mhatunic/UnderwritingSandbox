@@ -3,6 +3,7 @@ using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
+using UnderwritingSandbox.Domain.PostBind;
 using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Infrastructure.Audit;
 using UnderwritingSandbox.Infrastructure.Messaging;
@@ -16,6 +17,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<BindRequest> BindRequests => Set<BindRequest>();
     public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<PostBindTask> PostBindTasks => Set<PostBindTask>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
     public DbSet<UnderwritingOutboxMessage> UnderwritingOutboxMessages => Set<UnderwritingOutboxMessage>();
@@ -115,6 +117,17 @@ public sealed class UnderwritingDbContext : DbContext
             entity.Property(policy => policy.Id).ValueGeneratedOnAdd();
             entity.HasOne<BindRequest>().WithOne().HasForeignKey<Policy>(policy => policy.BindRequestId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PostBindTask>(entity =>
+        {
+            entity.ToTable("PostBindTasks");
+            entity.HasKey(task => task.Id);
+            entity.Property(task => task.Id).ValueGeneratedOnAdd();
+            entity.Property(task => task.Type).HasConversion<string>();
+            entity.HasOne<Policy>().WithMany().HasForeignKey(task => task.PolicyId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(task => new { task.PolicyId, task.Type }).IsUnique();
         });
 
         modelBuilder.Entity<InboxMessage>(entity =>

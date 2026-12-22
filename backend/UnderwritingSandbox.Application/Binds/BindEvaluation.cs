@@ -9,7 +9,7 @@ public abstract record BindEvaluation
     public UnderwritingEvent<ControlsEvaluatedV1>? ControlsEvent { get; init; }
 
     public sealed record Approved(int SubmissionId, int QuoteId, string Region, string ClassOfBusiness,
-        decimal BoundLimit) : BindEvaluation;
+        decimal BoundLimit, decimal BoundOptionPremium) : BindEvaluation;
 
     public sealed record Rejected(IReadOnlyList<string> Reasons) : BindEvaluation;
 }

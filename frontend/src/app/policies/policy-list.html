@@ -21,6 +21,7 @@
             <th scope="col">Broker</th>
             <th scope="col">Izdata (UTC)</th>
             <th scope="col" class="policy-limit">Ugovoreni limit</th>
+            <th scope="col">Post-bind zadaci</th>
             <th scope="col">Submission</th>
           </tr>
         </thead>
@@ -32,6 +33,25 @@
               <td>{{ policy.brokerName }}</td>
               <td><time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }}</time></td>
               <td class="policy-limit">{{ policy.boundLimit | number:'1.2-2' }}</td>
+              <td>
+                @if (policy.postBindTasks.length) {
+                  <ul class="policy-tasks">
+                    @for (task of policy.postBindTasks; track task.id) {
+                      <li>
+                        <strong>{{ taskLabels[task.type] }}</strong>
+                        @if (task.status === 'Open') {
+                          <span class="policy-task-status">Otvoren</span>
+                        }
+                        <small>Rok:
+                          <time [attr.datetime]="task.dueAt">{{ task.dueAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
+                        </small>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <small>Nema evidentiranih post-bind zadataka.</small>
+                }
+              </td>
               <td>
                 <a class="policy-submission-link" [routerLink]="['/submissions', policy.submissionId, 'bind']"
                   [queryParams]="{ quote: policy.quoteId, option: policy.quoteOptionId }"

@@ -2,6 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
+export interface IssuedPolicyTask {
+  id: number;
+  type: 'UploadDocumentation' | 'UnderwritingRationale';
+  dueAt: string;
+  status: 'Open';
+}
+
 export interface IssuedPolicy {
   policyId: number;
   insuredName: string;
@@ -11,6 +18,7 @@ export interface IssuedPolicy {
   submissionId: number;
   quoteId: number;
   quoteOptionId: number;
+  postBindTasks: IssuedPolicyTask[];
 }
 
 @Injectable({ providedIn: 'root' })

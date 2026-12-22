@@ -65,7 +65,8 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
             timeProvider.GetUtcNow(), request.Id);
 
         if (report.OverallStatus == ControlStatus.Passed)
-            return new BindEvaluation.Approved(submission.Id, quote.Id, brokerRegion, submission.ClassOfBusiness, option.Limit)
+            return new BindEvaluation.Approved(submission.Id, quote.Id, brokerRegion, submission.ClassOfBusiness,
+                option.Limit, option.Premium)
             {
                 ControlsEvent = controlsEvent
             };

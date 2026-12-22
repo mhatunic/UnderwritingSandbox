@@ -22,6 +22,26 @@
   white-space: nowrap;
 }
 
+.policy-tasks {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 12rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.policy-task-status {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e9f0fc;
+  color: #244775;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 td small {
   display: block;
   margin-top: 3px;

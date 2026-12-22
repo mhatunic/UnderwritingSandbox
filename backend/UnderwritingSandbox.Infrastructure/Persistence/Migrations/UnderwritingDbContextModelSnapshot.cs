@@ -131,6 +131,32 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PolicyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("PostBindTasks", (string)null);
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.AuthorityReferral", b =>
                 {
                     b.Property<int>("Id")
@@ -545,6 +571,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Broker");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindTask", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.Binds.Policy", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.Quotes.AuthorityReferral", b =>
