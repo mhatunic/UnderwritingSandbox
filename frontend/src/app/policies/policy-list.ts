@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 
-import { IssuedPolicy, IssuedPolicyTask, PolicyService } from './policy.service';
+import { IssuedPolicy, policyTaskLabels, PolicyService } from './policy.service';
 
 type PolicyListState =
   | { kind: 'loading' }
@@ -22,10 +22,7 @@ export class PolicyListPage {
   private readonly service = inject(PolicyService);
   private readonly refreshRequested = new Subject<void>();
 
-  protected readonly taskLabels: Record<IssuedPolicyTask['type'], string> = {
-    UploadDocumentation: 'Učitaj dokumentaciju',
-    UnderwritingRationale: 'Unesi obrazloženje odluke',
-  };
+  protected readonly taskLabels = policyTaskLabels;
 
   protected readonly state = toSignal(this.refreshRequested.pipe(
     startWith(undefined),

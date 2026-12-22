@@ -1,0 +1,101 @@
+.policy-file-back {
+  display: inline-block;
+  margin-block-end: 12px;
+  font-weight: 600;
+}
+
+.policy-file-header,
+.file-task-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.policy-file-header h2,
+.file-task-header h4,
+.file-closure h3 {
+  margin: 0;
+}
+
+.policy-file-header p,
+.file-task-date {
+  margin-block: 6px 0;
+  color: #52667a;
+  font-size: 0.875rem;
+}
+
+.file-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 12px;
+}
+
+.file-task {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d4e0ef;
+  border-radius: 10px;
+  background: #f7faff;
+}
+
+.file-status {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e9f0fc;
+  color: #244775;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.file-status.is-complete {
+  background: #e6f4ed;
+  color: #215a42;
+}
+
+.file-task-evidence {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.file-task-form {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.file-task-form label {
+  font-weight: 600;
+}
+
+.file-task-form textarea,
+.file-task-form input[type='file'] {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 100%;
+}
+
+.file-task-form textarea {
+  padding: 8px;
+  border: 1px solid #aebed2;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+.file-task-form button {
+  justify-self: start;
+}
+
+.file-closure {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #d4e0ef;
+}
+
+.file-success {
+  color: #215a42;
+}

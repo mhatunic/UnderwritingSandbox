@@ -13,6 +13,11 @@ export const routes: Routes = [
   { path: 'submissions/:id/:phase', component: SubmissionDetailPage },
   { path: 'submissions/:id', component: SubmissionDetailPage },
   {
+    path: 'policies/:policyId',
+    title: 'Dosje police',
+    loadComponent: () => import('./policies/policy-file').then(page => page.PolicyFilePage),
+  },
+  {
     path: 'policies',
     title: 'Policies',
     loadComponent: () => import('./policies/policy-list').then(page => page.PolicyListPage),

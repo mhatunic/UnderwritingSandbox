@@ -28,7 +28,13 @@
         <tbody>
           @for (policy of result.policies; track policy.policyId) {
             <tr>
-              <td>#{{ policy.policyId }}</td>
+              <td>
+                <a class="policy-submission-link" [routerLink]="['/policies', policy.policyId]"
+                  [attr.aria-label]="'Otvori dosje police #' + policy.policyId">
+                  #{{ policy.policyId }} · Detalji
+                </a>
+                <small>{{ policy.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}</small>
+              </td>
               <td>{{ policy.insuredName }}</td>
               <td>{{ policy.brokerName }}</td>
               <td><time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }}</time></td>
@@ -39,9 +45,10 @@
                     @for (task of policy.postBindTasks; track task.id) {
                       <li>
                         <strong>{{ taskLabels[task.type] }}</strong>
-                        @if (task.status === 'Open') {
-                          <span class="policy-task-status">Otvoren</span>
-                        }
+                        <span class="policy-task-status"
+                          [class.policy-task-completed]="task.status === 'Completed'">
+                          {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
+                        </span>
                         <small>Rok:
                           <time [attr.datetime]="task.dueAt">{{ task.dueAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
                         </small>
