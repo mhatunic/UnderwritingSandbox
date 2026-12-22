@@ -145,6 +145,7 @@ builder.Services.AddScoped<IBrokerRepository, EfBrokerRepository>();
 builder.Services.AddScoped<ICustomerReviewQuery, EfCustomerReviewQuery>();
 builder.Services.AddScoped<IAuditTrailQuery, EfAuditTrailQuery>();
 builder.Services.AddScoped<IIssuedPolicyQuery, EfIssuedPolicyQuery>();
+builder.Services.AddScoped<IPolicyFileStore, EfPolicyFileStore>();
 builder.Services.AddScoped<ICustomerVerificationStore, EfCustomerVerificationStore>();
 builder.Services.AddSingleton<IValidateOptions<UnderwritingAuthorityOptions>, UnderwritingAuthorityOptionsValidator>();
 builder.Services.AddOptions<UnderwritingAuthorityOptions>()
@@ -236,6 +237,7 @@ app.MapQuoteEndpoints(brokerCheckRegion);
 app.MapAuthorityReferralEndpoints();
 app.MapBindEndpoints();
 app.MapPolicyEndpoints();
+app.MapPolicyFileEndpoints();
 if (app.Services.GetRequiredService<IOptions<BindRabbitMqOptions>>().Value.EnableDeadLetterReplay)
     app.MapBindDeadLetterEndpoints();
 

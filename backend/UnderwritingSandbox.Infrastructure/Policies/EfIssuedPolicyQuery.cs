@@ -23,8 +23,12 @@ public sealed class EfIssuedPolicyQuery(UnderwritingDbContext context) : IIssued
                 context.PostBindTasks
                     .Where(task => task.PolicyId == policy.Id)
                     .OrderBy(task => task.Id)
-                    .Select(task => new IssuedPolicyTask(task.Id, task.Type.ToString(), task.DueAt, "Open"))
-                    .ToList());
+                    .Select(task => new IssuedPolicyTask(task.Id, task.Type.ToString(), task.DueAt,
+                        task.CompletedAt == null ? "Open" : "Completed"))
+                    .ToList())
+            {
+                FileClosedAt = policy.FileClosedAt
+            };
 
         return await issuedPolicies.ToListAsync(cancellationToken);
     }
