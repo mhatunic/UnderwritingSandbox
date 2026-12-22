@@ -19,7 +19,12 @@ public sealed class EfIssuedPolicyQuery(UnderwritingDbContext context) : IIssued
             where request.Status == BindRequestStatus.Bound
             orderby policy.IssuedAt descending, policy.Id descending
             select new IssuedPolicy(policy.Id, submission.Insured.Name, submission.Broker.Name, policy.IssuedAt,
-                option.Limit, submission.Id, quote.Id, option.Id);
+                option.Limit, submission.Id, quote.Id, option.Id,
+                context.PostBindTasks
+                    .Where(task => task.PolicyId == policy.Id)
+                    .OrderBy(task => task.Id)
+                    .Select(task => new IssuedPolicyTask(task.Id, task.Type.ToString(), task.DueAt, "Open"))
+                    .ToList());
 
         return await issuedPolicies.ToListAsync(cancellationToken);
     }

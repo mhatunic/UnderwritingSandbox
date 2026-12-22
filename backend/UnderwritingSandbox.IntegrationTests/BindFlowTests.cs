@@ -71,7 +71,15 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
         Assert.Equal(outbox.MessageId, inbox.MessageId);
         var listedPolicy = Assert.Single(await GetAsync<IssuedPolicy[]>(client, "/api/policies"));
         Assert.Equal(new IssuedPolicy(policy.Id, "Bind E2E Test Customer", "Adria Brokers", policy.IssuedAt,
-            120_000m, submissionId, quoteId, optionId), listedPolicy);
+            120_000m, submissionId, quoteId, optionId, listedPolicy.PostBindTasks), listedPolicy);
+        Assert.Equal(new[] { "UnderwritingRationale", "UploadDocumentation" },
+            listedPolicy.PostBindTasks.Select(task => task.Type).Order(StringComparer.Ordinal));
+        Assert.All(listedPolicy.PostBindTasks, task =>
+        {
+            Assert.True(task.Id > 0);
+            Assert.Equal(policy.IssuedAt.AddDays(21), task.DueAt);
+            Assert.Equal("Open", task.Status);
+        });
 
         var pending = await context.UnderwritingOutboxMessages.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
         Assert.Equal(7, pending.Count);
@@ -119,6 +127,22 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
 
         Assert.Equal(1, await context.Policies.CountAsync(row => row.BindRequestId == request.Id, deadline.Token));
         output.WriteLine("After recovery: all seven rows are published; exactly one policy exists for the Bind request.");
+
+        var legacyIssuedAt = policy.IssuedAt.AddDays(-30);
+        var legacyRequest = new BindRequest(firstOptionId, legacyIssuedAt);
+        legacyRequest.StartChecking();
+        legacyRequest.Complete(legacyIssuedAt, []);
+        context.BindRequests.Add(legacyRequest);
+        await context.SaveChangesAsync(deadline.Token);
+
+        var legacyPolicy = new Policy(legacyRequest.Id, legacyIssuedAt);
+        context.Policies.Add(legacyPolicy);
+        await context.SaveChangesAsync(deadline.Token);
+
+        var issuedPolicies = await GetAsync<IssuedPolicy[]>(client, "/api/policies");
+        Assert.Equal(new[] { policy.Id, legacyPolicy.Id }, issuedPolicies.Select(item => item.PolicyId));
+        Assert.Equal(listedPolicy.PostBindTasks.ToArray(), issuedPolicies[0].PostBindTasks.ToArray());
+        Assert.Empty(issuedPolicies[1].PostBindTasks);
 
         void ReadEvents(int count)
         {
@@ -201,7 +225,7 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
         var quote = await ReadAsync<QuoteResponse>(quoteResponse, HttpStatusCode.Created);
 
         using var added = await client.PostAsJsonAsync($"{root}/quotes/{quote.Id}/options",
-            new { premium = 2_500, limit = 120_000, deductible = 150 });
+            new { premium = 30_000, limit = 120_000, deductible = 150 });
         var option = await ReadAsync<IdResponse>(added, HttpStatusCode.Created);
         return (submission.Id, broker.Id, quote.Id, Assert.Single(quote.Options).Id, option.Id);
     }

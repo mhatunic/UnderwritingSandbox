@@ -8,7 +8,10 @@ public sealed record IssuedPolicy(
     decimal BoundLimit,
     int SubmissionId,
     int QuoteId,
-    int QuoteOptionId);
+    int QuoteOptionId,
+    IReadOnlyList<IssuedPolicyTask> PostBindTasks);
+
+public sealed record IssuedPolicyTask(int Id, string Type, DateTimeOffset DueAt, string Status);
 
 public interface IIssuedPolicyQuery
 {
