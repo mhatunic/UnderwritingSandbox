@@ -9,7 +9,10 @@ public sealed record IssuedPolicy(
     int SubmissionId,
     int QuoteId,
     int QuoteOptionId,
-    IReadOnlyList<IssuedPolicyTask> PostBindTasks);
+    IReadOnlyList<IssuedPolicyTask> PostBindTasks)
+{
+    public DateTimeOffset? FileClosedAt { get; init; }
+}
 
 public sealed record IssuedPolicyTask(int Id, string Type, DateTimeOffset DueAt, string Status);
 

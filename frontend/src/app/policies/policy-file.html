@@ -1,0 +1,124 @@
+<a class="policy-file-back" routerLink="/policies">← Nazad na police</a>
+
+@let result = state();
+@let pending = busy();
+@let notice = feedback();
+@switch (result.kind) {
+  @case ('loading') {
+    <section><p role="status">Učitavam dosje police…</p></section>
+  }
+  @case ('not-found') {
+    <section><h2>Polisa nije pronađena</h2></section>
+  }
+  @case ('error') {
+    <section>
+      <p class="error-message" role="alert">Nije moguće učitati dosje police.</p>
+      <button type="button" (click)="refresh()">Pokušaj ponovo</button>
+    </section>
+  }
+  @case ('ready') {
+    @let file = result.file;
+    <section aria-labelledby="policy-file-title">
+      <header class="policy-file-header">
+        <div>
+          <h2 id="policy-file-title">Dosje police #{{ file.policyId }}</h2>
+          <p>Polisa izdata
+            <time [attr.datetime]="file.issuedAt">{{ file.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
+          </p>
+        </div>
+        <div class="policy-file-links">
+          <span class="file-status" [class.is-complete]="file.fileClosedAt">
+            {{ file.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}
+          </span>
+          <a class="policy-file-submission" [routerLink]="['/submissions', file.submissionId, 'bind']"
+            [queryParams]="{ quote: file.quoteId, option: file.quoteOptionId }">
+            Otvori submission #{{ file.submissionId }} <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </header>
+
+      <h3>Post-bind zadaci</h3>
+      <div class="file-tasks">
+        @for (task of file.postBindTasks; track task.id) {
+          <article class="file-task" [attr.aria-labelledby]="'task-title-' + task.id">
+            <header class="file-task-header">
+              <h4 [id]="'task-title-' + task.id">{{ taskLabels[task.type] }}</h4>
+              <span class="file-status" [class.is-complete]="task.status === 'Completed'">
+                {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
+              </span>
+            </header>
+            <p class="file-task-date">Rok
+              <time [attr.datetime]="task.dueAt">{{ task.dueAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
+            </p>
+
+            @if (task.status === 'Completed') {
+              @if (task.rationale) {
+                <p class="file-task-evidence">{{ task.rationale }}</p>
+              }
+              @if (task.documentFileName) {
+                <p class="file-task-evidence">Dokument {{ task.documentFileName }}</p>
+              }
+              @if (task.completedAt; as completedAt) {
+                <p class="file-task-date">Završeno
+                  <time [attr.datetime]="completedAt">{{ completedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
+                </p>
+              }
+            } @else if (!file.fileClosedAt) {
+              @if (task.type === 'UnderwritingRationale') {
+                <form class="file-task-form" (submit)="$event.preventDefault(); saveRationale(file.policyId, task.id)">
+                  <label [for]="'rationale-' + task.id">Obrazloženje odluke</label>
+                  <textarea [id]="'rationale-' + task.id" [formControl]="rationale"
+                    [attr.maxlength]="maxRationaleLength" [readOnly]="pending !== null" rows="4"></textarea>
+                  <button type="submit" [disabled]="pending !== null">
+                    {{ pending === 'rationale' ? 'Spremam…' : 'Sačuvaj obrazloženje' }}
+                  </button>
+                </form>
+              } @else {
+                <form class="file-task-form" (submit)="$event.preventDefault(); uploadDocument(file.policyId, task.id)">
+                  <label [for]="'document-' + task.id">Odaberi PDF (do 5 MiB)</label>
+                  <input type="file" accept=".pdf,application/pdf" [id]="'document-' + task.id"
+                    [disabled]="pending !== null" (change)="selectDocument($event)" />
+                  <button type="submit" [disabled]="pending !== null">
+                    {{ pending === 'document' ? 'Učitavam…' : 'Učitaj dokument' }}
+                  </button>
+                </form>
+              }
+            }
+          </article>
+        } @empty {
+          <p>Nema evidentiranih post-bind zadataka.</p>
+        }
+      </div>
+
+      @if (notice && notice.action !== 'close') {
+        <p [class.error-message]="notice.kind === 'error'" [class.file-success]="notice.kind === 'success'"
+          [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.message }}</p>
+      }
+
+      <div class="file-closure" aria-labelledby="file-closure-title">
+        <h3 id="file-closure-title">Zatvaranje dosjea</h3>
+        @if (file.fileClosedAt; as fileClosedAt) {
+          <p>Zatvoreno
+            <time [attr.datetime]="fileClosedAt">{{ fileClosedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
+          </p>
+        } @else {
+          @if (openTasks().length) {
+            <p>Prije zatvaranja završi sljedeće zadatke.</p>
+            <ul aria-label="Otvoreni zadaci za zatvaranje dosjea">
+              @for (task of openTasks(); track task.id) {
+                <li>{{ taskLabels[task.type] }}</li>
+              }
+            </ul>
+          }
+          <button type="button" (click)="closeFile(file.policyId)" [disabled]="pending !== null">
+            {{ pending === 'close' ? 'Zatvaram…' : 'Zatvori dosje' }}
+          </button>
+        }
+        @if (notice?.action === 'close') {
+          <p [class.error-message]="notice.kind === 'error'" [class.file-success]="notice.kind === 'success'"
+            [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.message }}</p>
+        }
+      </div>
+    </section>
+  }
+}

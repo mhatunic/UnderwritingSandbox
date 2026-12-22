@@ -22,6 +22,9 @@
   "/api/policies": {
     "target": "http://127.0.0.1:5181"
   },
+  "/api/policies/**": {
+    "target": "http://127.0.0.1:5181"
+  },
   "/api/customers/": {
     "target": "http://127.0.0.1:5181"
   },

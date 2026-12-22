@@ -22,13 +22,16 @@
             <th scope="col">Izdata (UTC)</th>
             <th scope="col" class="policy-limit">Ugovoreni limit</th>
             <th scope="col">Post-bind zadaci</th>
-            <th scope="col">Submission</th>
+            <th scope="col" class="policy-actions">Akcije</th>
           </tr>
         </thead>
         <tbody>
           @for (policy of result.policies; track policy.policyId) {
-            <tr>
-              <td>#{{ policy.policyId }}</td>
+            <tr class="policy-row" (click)="openDetails(policy.policyId)">
+              <td>
+                <strong>#{{ policy.policyId }}</strong>
+                <small>{{ policy.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}</small>
+              </td>
               <td>{{ policy.insuredName }}</td>
               <td>{{ policy.brokerName }}</td>
               <td><time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }}</time></td>
@@ -39,9 +42,10 @@
                     @for (task of policy.postBindTasks; track task.id) {
                       <li>
                         <strong>{{ taskLabels[task.type] }}</strong>
-                        @if (task.status === 'Open') {
-                          <span class="policy-task-status">Otvoren</span>
-                        }
+                        <span class="policy-task-status"
+                          [class.policy-task-completed]="task.status === 'Completed'">
+                          {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
+                        </span>
                         <small>Rok:
                           <time [attr.datetime]="task.dueAt">{{ task.dueAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
                         </small>
@@ -49,16 +53,14 @@
                     }
                   </ul>
                 } @else {
-                  <small>Nema evidentiranih post-bind zadataka.</small>
+                  <small>Nema zadataka</small>
                 }
               </td>
-              <td>
-                <a class="policy-submission-link" [routerLink]="['/submissions', policy.submissionId, 'bind']"
-                  [queryParams]="{ quote: policy.quoteId, option: policy.quoteOptionId }"
-                  [attr.aria-label]="'Otvori submission #' + policy.submissionId + ', Bind za opciju #' + policy.quoteOptionId">
-                  Otvori submission #{{ policy.submissionId }} <span aria-hidden="true">→</span>
+              <td class="policy-actions">
+                <a class="policy-details-link" [routerLink]="['/policies', policy.policyId]"
+                  [attr.aria-label]="'Detalji police #' + policy.policyId" (click)="$event.stopPropagation()">
+                  Detalji <span aria-hidden="true">→</span>
                 </a>
-                <small>Bind opcija #{{ policy.quoteOptionId }}</small>
               </td>
             </tr>
           }

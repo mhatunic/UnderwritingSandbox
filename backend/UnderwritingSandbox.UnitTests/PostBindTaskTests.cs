@@ -4,6 +4,8 @@ namespace UnderwritingSandbox.UnitTests;
 
 public sealed class PostBindTaskTests
 {
+    private static readonly DateTimeOffset IssuedAt = new(2026, 12, 31, 15, 30, 0, TimeSpan.FromHours(2));
+
     [Theory]
     [InlineData(0, false)]
     [InlineData(24_999, false)]
@@ -38,5 +40,50 @@ public sealed class PostBindTaskTests
 
         Assert.Throws<ArgumentOutOfRangeException>(invalidParameter,
             () => PostBindTask.CreateForIssuedPolicy(policyId, issuedAt, premium, threshold));
+    }
+
+    [Fact]
+    public void CompletingARationalePreservesTheFirstTextAndCompletionTime()
+    {
+        var task = PostBindTask.CreateForIssuedPolicy(42, IssuedAt, 30_000m, 25_000m)
+            .Single(task => task.Type == PostBindTaskType.UnderwritingRationale);
+        var completedAt = IssuedAt.AddDays(2);
+
+        Assert.False(task.IsCompleted);
+        Assert.True(task.CompleteRationale("  Redovno testiraju oporavak.  ", completedAt));
+        Assert.False(task.CompleteRationale("Ponovljeni zahtjev", completedAt.AddDays(1)));
+
+        Assert.True(task.IsCompleted);
+        Assert.Equal("Redovno testiraju oporavak.", task.Rationale);
+        Assert.Equal(completedAt.UtcDateTime, task.CompletedAt?.UtcDateTime);
+        Assert.Equal(TimeSpan.Zero, task.CompletedAt?.Offset);
+    }
+
+    [Fact]
+    public void CompletingDocumentationPreservesTheFirstFileNameAndCompletionTime()
+    {
+        var task = Assert.Single(PostBindTask.CreateForIssuedPolicy(42, IssuedAt, 25_000m, 25_000m));
+        var completedAt = IssuedAt.AddDays(3);
+
+        Assert.True(task.CompleteDocumentation("wording.pdf", completedAt));
+        Assert.False(task.CompleteDocumentation("replacement.pdf", completedAt.AddDays(1)));
+
+        Assert.True(task.IsCompleted);
+        Assert.Equal("wording.pdf", task.DocumentFileName);
+        Assert.Equal(completedAt.ToUniversalTime(), task.CompletedAt);
+    }
+
+    [Fact]
+    public void MissingEvidenceOrTheWrongEvidenceTypeLeavesTasksOpen()
+    {
+        var tasks = PostBindTask.CreateForIssuedPolicy(42, IssuedAt, 30_000m, 25_000m);
+        var documentation = tasks.Single(task => task.Type == PostBindTaskType.UploadDocumentation);
+        var rationale = tasks.Single(task => task.Type == PostBindTaskType.UnderwritingRationale);
+
+        Assert.Throws<ArgumentException>("storedFileName", () => documentation.CompleteDocumentation(" ", IssuedAt));
+        Assert.Throws<ArgumentException>("rationale", () => rationale.CompleteRationale(" ", IssuedAt));
+        Assert.Throws<InvalidOperationException>(() => documentation.CompleteRationale("Text", IssuedAt));
+        Assert.Throws<InvalidOperationException>(() => rationale.CompleteDocumentation("wording.pdf", IssuedAt));
+        Assert.All(tasks, task => Assert.False(task.IsCompleted));
     }
 }

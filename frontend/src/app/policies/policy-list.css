@@ -11,21 +11,71 @@
   margin: 0;
 }
 
+table {
+  white-space: normal;
+}
+
+th,
+td {
+  padding: 12px;
+}
+
 .policy-limit {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.policy-submission-link {
-  font-weight: 600;
+.policy-row {
+  --policy-row-background: #fff;
+  cursor: pointer;
+}
+
+.policy-row:is(:hover, :focus-within) {
+  --policy-row-background: #f0f6ff;
+  background: var(--policy-row-background);
+}
+
+.policy-actions {
+  position: sticky;
+  right: 0;
+  padding: 8px 12px;
+  border-left: 1px solid #e8eef5;
+  text-align: right;
+}
+
+td.policy-actions {
+  background: var(--policy-row-background);
+}
+
+.policy-details-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #cfdef2;
+  border-radius: 6px;
+  background: #fff;
+  color: #1e4fa3;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
   white-space: nowrap;
+}
+
+.policy-details-link:hover {
+  border-color: #8eb7ec;
+  background: #eaf2ff;
+}
+
+.policy-details-link:focus-visible {
+  outline: 2px solid #2563c9;
+  outline-offset: 2px;
 }
 
 .policy-tasks {
   display: grid;
   gap: 8px;
-  min-inline-size: 12rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,6 +90,11 @@
   color: #244775;
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+.policy-task-completed {
+  background: #e6f4ed;
+  color: #215a42;
 }
 
 td small {
