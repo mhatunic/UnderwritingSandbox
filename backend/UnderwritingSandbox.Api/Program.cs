@@ -63,6 +63,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<BindProcessingOptions>()
     .BindConfiguration(BindProcessingOptions.SectionName)
     .Validate(options => options.TimeoutSeconds > 0, "BindProcessing:TimeoutSeconds must be positive.")
+    .Validate(options => options.RationalePremiumThreshold >= 0m,
+        "BindProcessing:RationalePremiumThreshold must be non-negative.")
     .ValidateOnStart();
 builder.Services.AddHostedService<BindTimeoutWorker>();
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);

@@ -9,6 +9,7 @@ using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Controls;
 using UnderwritingSandbox.Domain.Insureds;
+using UnderwritingSandbox.Domain.PostBind;
 using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Infrastructure.Binds;
@@ -52,9 +53,22 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedPolicyOrOutboxInsertLeavesCheckingAndRedeliveryCanComplete(bool failOutbox)
+    [InlineData(39_000, true)]
+    [InlineData(40_000, false)]
+    public async Task UsesTheBoundOptionPremiumAndTheConfiguredRationaleThreshold(int threshold, bool expectsRationale)
+    {
+        var message = await CreateRequestAsync(additionalOptionPremium: 40_000m);
+        var options = new BindProcessingOptions { RationalePremiumThreshold = threshold };
+
+        await DeliverAsync(message, message.GetMessageId(), new PassingControl(), options: options);
+        await AssertBoundOnceAsync(message.BindRequestId, message.GetMessageId(), expectsRationale);
+    }
+
+    [Theory]
+    [InlineData("Policies")]
+    [InlineData("UnderwritingOutboxMessages")]
+    [InlineData("PostBindTasks")]
+    public async Task FailedFinalWriteLeavesCheckingAndRedeliveryCanComplete(string table)
     {
         var message = await CreateRequestAsync();
         var messageId = $"bind-requested:{message.BindRequestId}";
@@ -69,19 +83,23 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
         });
 
         await using var context = database.CreateContext();
-        var addConstraint = failOutbox
-            ? """
-                ALTER TABLE "UnderwritingOutboxMessages" ADD CONSTRAINT "TestBlockOutbox"
+        var taskCountBefore = await context.PostBindTasks.CountAsync();
+        var (addConstraint, dropConstraint) = table switch
+        {
+            "Policies" => (
+                """ALTER TABLE "Policies" ADD CONSTRAINT "TestBlockFinalWrite" CHECK ("BindRequestId" < 0) NOT VALID""",
+                """ALTER TABLE "Policies" DROP CONSTRAINT "TestBlockFinalWrite" """),
+            "UnderwritingOutboxMessages" => (
+                """
+                ALTER TABLE "UnderwritingOutboxMessages" ADD CONSTRAINT "TestBlockFinalWrite"
                 CHECK ("Payload"->>'eventType' <> 'PolicyBound') NOT VALID
-                """
-            : """ALTER TABLE "Policies" ADD CONSTRAINT "TestBlockNewPolicies" CHECK ("BindRequestId" < 0) NOT VALID""";
-        var dropConstraint = failOutbox
-            ? """
-                ALTER TABLE "UnderwritingOutboxMessages" DROP CONSTRAINT "TestBlockOutbox"
-                """
-            : """
-                ALTER TABLE "Policies" DROP CONSTRAINT "TestBlockNewPolicies"
-                """;
+                """,
+                """ALTER TABLE "UnderwritingOutboxMessages" DROP CONSTRAINT "TestBlockFinalWrite" """),
+            "PostBindTasks" => (
+                """ALTER TABLE "PostBindTasks" ADD CONSTRAINT "TestBlockFinalWrite" CHECK ("PolicyId" < 0) NOT VALID""",
+                """ALTER TABLE "PostBindTasks" DROP CONSTRAINT "TestBlockFinalWrite" """),
+            _ => throw new ArgumentOutOfRangeException(nameof(table))
+        };
         await context.Database.ExecuteSqlRawAsync(addConstraint);
         try
         {
@@ -93,6 +111,7 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
             Assert.False(await context.Policies.AnyAsync(policy => policy.BindRequestId == message.BindRequestId));
             Assert.False(await context.InboxMessages.AnyAsync(inbox => inbox.MessageId == messageId));
             Assert.False(await EventsForRequest(context, request.Id).AnyAsync());
+            Assert.Equal(taskCountBefore, await context.PostBindTasks.CountAsync());
         }
         finally
         {
@@ -205,7 +224,8 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
             EF.Functions.JsonContains(row.Payload, """{"eventType":"PolicyBound"}""")));
     }
 
-    private async Task<BindRequested> CreateRequestAsync(DateTimeOffset? requestedAt = null)
+    private async Task<BindRequested> CreateRequestAsync(DateTimeOffset? requestedAt = null,
+        decimal? additionalOptionPremium = null)
     {
         await using var context = database.CreateContext();
         var submission = new Submission(new Broker("Test broker"), new Insured("Test insured"),
@@ -214,22 +234,25 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
         await context.SaveChangesAsync();
 
         var quote = new Quote(submission.Id, 1_000m, 100_000m, 500m);
+        var option = additionalOptionPremium is { } premium
+            ? quote.AddOption(premium, 100_000m, 500m)
+            : quote.Options[0];
         context.Quotes.Add(quote);
         await context.SaveChangesAsync();
 
-        var request = new BindRequest(quote.Options[0].Id, requestedAt ?? TimeProvider.System.GetUtcNow());
+        var request = new BindRequest(option.Id, requestedAt ?? TimeProvider.System.GetUtcNow());
         context.BindRequests.Add(request);
         await context.SaveChangesAsync();
         return new BindRequested(request.Id);
     }
 
     private async Task DeliverAsync(BindRequested message, string messageId, PassingControl control,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null, BindProcessingOptions? options = null)
     {
         await using var context = database.CreateContext();
         var clock = timeProvider ?? TimeProvider.System;
         var store = new EfBindRequestStore(context, clock,
-            Options.Create(new BindProcessingOptions()));
+            Options.Create(options ?? new BindProcessingOptions()));
         var handler = new ProcessBindRequestHandler(store, new EfQuoteRepository(context, clock),
             new EfSubmissionRepository(context, clock), new ControlsEngine([control], NullLogger<ControlsEngine>.Instance),
             clock, NullLogger<ProcessBindRequestHandler>.Instance);
@@ -237,7 +260,7 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
         await handler.HandleAsync(message, messageId, "EUROPE", CancellationToken.None);
     }
 
-    private async Task AssertBoundOnceAsync(int requestId, string messageId)
+    private async Task AssertBoundOnceAsync(int requestId, string messageId, bool expectsRationale = false)
     {
         await using var context = database.CreateContext();
         var request = await context.BindRequests.SingleAsync(row => row.Id == requestId);
@@ -254,8 +277,13 @@ public sealed class BindInboxTests(PostgreSqlFixture database) : IClassFixture<P
             JsonSerializer.Deserialize<UnderwritingEvent<PolicyBoundV1>>(outbox.Payload, JsonSerializerOptions.Web));
         var quote = await context.Quotes.Include(row => row.Options)
             .SingleAsync(row => row.Options.Any(option => option.Id == request.QuoteOptionId));
+        var tasks = await context.PostBindTasks.AsNoTracking().Where(task => task.PolicyId == policy.Id).ToListAsync();
 
         Assert.Equal(BindRequestStatus.Bound, request.Status);
+        Assert.Equal(expectsRationale ? 2 : 1, tasks.Count);
+        Assert.Single(tasks, task => task.Type == PostBindTaskType.UploadDocumentation);
+        Assert.Equal(expectsRationale, tasks.Any(task => task.Type == PostBindTaskType.UnderwritingRationale));
+        Assert.All(tasks, task => Assert.Equal(policy.IssuedAt.AddDays(21), task.DueAt));
         Assert.Equal(messageId, inbox.MessageId);
         Assert.Equal(request.CompletedAt, policy.IssuedAt);
         Assert.Equal(request.CompletedAt, inbox.ProcessedAt);
