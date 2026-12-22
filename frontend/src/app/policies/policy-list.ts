@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { IssuedPolicy, policyTaskLabels, PolicyService } from './policy.service';
@@ -20,6 +20,7 @@ type PolicyListState =
 })
 export class PolicyListPage {
   private readonly service = inject(PolicyService);
+  private readonly router = inject(Router);
   private readonly refreshRequested = new Subject<void>();
 
   protected readonly taskLabels = policyTaskLabels;
@@ -35,5 +36,9 @@ export class PolicyListPage {
 
   protected refresh(): void {
     this.refreshRequested.next();
+  }
+
+  protected openDetails(policyId: number): void {
+    void this.router.navigate(['/policies', policyId]);
   }
 }

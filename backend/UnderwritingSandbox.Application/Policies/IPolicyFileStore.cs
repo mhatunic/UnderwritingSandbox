@@ -16,7 +16,7 @@ public interface IPolicyFileStore
 }
 
 public sealed record PolicyFileDetails(int PolicyId, DateTimeOffset IssuedAt, DateTimeOffset? FileClosedAt,
-    IReadOnlyList<PolicyFileTask> PostBindTasks);
+    int SubmissionId, int QuoteId, int QuoteOptionId, IReadOnlyList<PolicyFileTask> PostBindTasks);
 
 public sealed record PolicyFileTask(int Id, string Type, DateTimeOffset DueAt, string Status,
     DateTimeOffset? CompletedAt, string? Rationale, string? DocumentFileName);

@@ -27,6 +27,9 @@ export interface PolicyFileDetails {
   policyId: number;
   issuedAt: string;
   fileClosedAt: string | null;
+  submissionId: number;
+  quoteId: number;
+  quoteOptionId: number;
   postBindTasks: PolicyFileTask[];
 }
 

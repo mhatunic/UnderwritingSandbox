@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.PostBind;
+using UnderwritingSandbox.Domain.Quotes;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.PostBind;
 
@@ -10,9 +11,13 @@ namespace UnderwritingSandbox.Infrastructure.Policies;
 public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvider timeProvider) : IPolicyFileStore
 {
     public Task<PolicyFileDetails?> GetAsync(int policyId, CancellationToken cancellationToken) =>
-        context.Policies.AsNoTracking()
-            .Where(policy => policy.Id == policyId)
-            .Select(policy => new PolicyFileDetails(policy.Id, policy.IssuedAt, policy.FileClosedAt,
+        (from policy in context.Policies.AsNoTracking()
+            join request in context.BindRequests on policy.BindRequestId equals request.Id
+            join option in context.Set<QuoteOption>() on request.QuoteOptionId equals option.Id
+            join quote in context.Quotes on option.QuoteId equals quote.Id
+            where policy.Id == policyId
+            select new PolicyFileDetails(policy.Id, policy.IssuedAt, policy.FileClosedAt,
+                quote.SubmissionId, quote.Id, option.Id,
                 context.PostBindTasks.Where(task => task.PolicyId == policy.Id)
                     .OrderBy(task => task.Id)
                     .Select(task => new PolicyFileTask(task.Id, task.Type.ToString(), task.DueAt,

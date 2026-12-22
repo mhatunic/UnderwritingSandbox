@@ -66,6 +66,9 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
 
         var listed = await client.GetFromJsonAsync<IssuedPolicy[]>("/api/policies");
         var policy = Assert.Single(listed!, item => item.PolicyId == policyId);
+        Assert.Equal(policy.SubmissionId, file.SubmissionId);
+        Assert.Equal(policy.QuoteId, file.QuoteId);
+        Assert.Equal(policy.QuoteOptionId, file.QuoteOptionId);
         Assert.Equal(closed.FileClosedAt, policy.FileClosedAt);
         Assert.All(policy.PostBindTasks, task => Assert.Equal("Completed", task.Status));
 

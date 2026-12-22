@@ -26,9 +26,15 @@
             <time [attr.datetime]="file.issuedAt">{{ file.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
           </p>
         </div>
-        <p class="file-status" [class.is-complete]="file.fileClosedAt">
-          {{ file.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}
-        </p>
+        <div class="policy-file-links">
+          <span class="file-status" [class.is-complete]="file.fileClosedAt">
+            {{ file.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}
+          </span>
+          <a class="policy-file-submission" [routerLink]="['/submissions', file.submissionId, 'bind']"
+            [queryParams]="{ quote: file.quoteId, option: file.quoteOptionId }">
+            Otvori submission #{{ file.submissionId }} <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </header>
 
       <h3>Post-bind zadaci</h3>
