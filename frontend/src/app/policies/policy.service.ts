@@ -17,10 +17,21 @@ export interface IssuedPolicyTask extends PolicyTaskReference {
   status: 'Open' | 'Completed';
 }
 
+export interface PolicyTaskReminder {
+  reminderDay: 14 | 21;
+  createdAt: string;
+}
+
+export interface OverduePostBindTask extends Pick<PolicyTaskReference, 'type' | 'dueAt'> {
+  taskId: number;
+  policyId: number;
+}
+
 export interface PolicyFileTask extends IssuedPolicyTask {
   completedAt: string | null;
   rationale: string | null;
   documentFileName: string | null;
+  reminders: PolicyTaskReminder[];
 }
 
 export interface PolicyFileDetails {
@@ -60,6 +71,10 @@ export class PolicyService {
 
   getFile(policyId: number): Observable<PolicyFileDetails> {
     return this.http.get<PolicyFileDetails>(`/api/policies/${policyId}/file`);
+  }
+
+  getOverdueTasks(): Observable<OverduePostBindTask[]> {
+    return this.http.get<OverduePostBindTask[]>('/api/policies/post-bind-tasks/overdue');
   }
 
   completeRationale(policyId: number, taskId: number, rationale: string): Observable<void> {

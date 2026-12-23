@@ -2,7 +2,10 @@
 <section aria-labelledby="policy-list-title">
   <header class="policy-list-header">
     <h2 id="policy-list-title">Izdane police</h2>
-    <button type="button" (click)="refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+    <div class="policy-list-actions">
+      <a class="policy-details-link" routerLink="/policies/overdue">Zakašnjeli zadaci</a>
+      <button type="button" (click)="refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+    </div>
   </header>
 
   @if (result.kind === 'loading') {

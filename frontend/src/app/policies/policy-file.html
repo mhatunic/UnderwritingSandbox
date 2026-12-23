@@ -84,6 +84,22 @@
                 </form>
               }
             }
+
+            @if (task.reminders.length) {
+              <div class="file-task-reminders">
+                <h5>Podsjetnici</h5>
+                <ul>
+                  @for (reminder of task.reminders; track reminder.reminderDay) {
+                    <li>
+                      <strong>{{ reminder.reminderDay }}. dan</strong>
+                      <time [attr.datetime]="reminder.createdAt">
+                        {{ reminder.createdAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC
+                      </time>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
           </article>
         } @empty {
           <p>Nema evidentiranih post-bind zadataka.</p>
