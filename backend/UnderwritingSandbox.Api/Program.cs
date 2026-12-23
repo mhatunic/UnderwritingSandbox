@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
+using Quartz;
 using StackExchange.Redis;
 using UnderwritingSandbox.Api.Authority;
 using UnderwritingSandbox.Api.Audit;
@@ -14,6 +15,7 @@ using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.MaximumLineSize;
 using UnderwritingSandbox.Api.Policies;
 using UnderwritingSandbox.Api.Portfolio;
+using UnderwritingSandbox.Api.PostBind;
 using UnderwritingSandbox.Api.Quotes;
 using UnderwritingSandbox.Api.Sanctions;
 using UnderwritingSandbox.Api.Submissions;
@@ -25,6 +27,7 @@ using UnderwritingSandbox.Application.Insureds;
 using UnderwritingSandbox.Application.Licensing;
 using UnderwritingSandbox.Application.Messaging;
 using UnderwritingSandbox.Application.Policies;
+using UnderwritingSandbox.Application.PostBind;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Quotes.CreateQuote;
 using UnderwritingSandbox.Application.Sanctions;
@@ -40,6 +43,7 @@ using UnderwritingSandbox.Infrastructure.Messaging;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.Policies;
 using UnderwritingSandbox.Infrastructure.Portfolio;
+using UnderwritingSandbox.Infrastructure.PostBind;
 using UnderwritingSandbox.Infrastructure.Quotes;
 using UnderwritingSandbox.Infrastructure.RiskLocations;
 using UnderwritingSandbox.Infrastructure.Sanctions;
@@ -67,6 +71,18 @@ builder.Services.AddOptions<BindProcessingOptions>()
         "BindProcessing:RationalePremiumThreshold must be non-negative.")
     .ValidateOnStart();
 builder.Services.AddHostedService<BindTimeoutWorker>();
+builder.Services.AddScoped<IPostBindReminderStore, EfPostBindReminderStore>();
+builder.Services.AddQuartz(quartz =>
+{
+    quartz.AddJob<PostBindReminderJob>(job => job.WithIdentity(PostBindReminderJob.Key));
+    quartz.AddTrigger(trigger => trigger
+        .WithIdentity("daily-post-bind-reminders")
+        .ForJob(PostBindReminderJob.Key)
+        .WithCronSchedule("0 0 8 * * ?", schedule => schedule
+            .InTimeZone(TimeZoneInfo.Utc)
+            .WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed)));
+});
+builder.Services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
 builder.Services.AddOptions<BindRabbitMqOptions>().BindConfiguration(BindRabbitMqOptions.SectionName);
 builder.Services.AddSingleton<BindRabbitMqConnection>();
 builder.Services.AddSingleton<BindDeadLetterReplay>();

@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Quartz;
 using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.Brokers;
@@ -117,7 +119,42 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         await AssertOpenTasksAsync(client, $"/api/policies/{legacyPolicyId}");
     }
 
-    private async Task<int> CreatePolicyAsync(bool createTasks = true)
+    [Fact]
+    public async Task RegisteredQuartzJobRunsTheReminderStoreAndHasADailyUtcTrigger()
+    {
+        await using var api = new PolicyApiFactory(database.ConnectionString);
+        var policyId = await CreatePolicyAsync(issuedAt: DateTimeOffset.UtcNow.AddDays(-15));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        var scheduler = await api.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(token);
+        var trigger = Assert.IsAssignableFrom<ICronTrigger>(
+            await scheduler.GetTrigger(new TriggerKey("daily-post-bind-reminders"), token));
+        Assert.Equal("0 0 8 * * ?", trigger.CronExpressionString);
+        Assert.Equal(TimeZoneInfo.Utc.Id, trigger.TimeZone.Id);
+
+        await scheduler.Start(token);
+        try
+        {
+            await scheduler.TriggerJob(trigger.JobKey, token);
+            await using var context = database.CreateContext();
+            var reminders =
+                from reminder in context.PostBindReminders
+                join task in context.PostBindTasks on reminder.PostBindTaskId equals task.Id
+                where task.PolicyId == policyId
+                select reminder.ReminderDay;
+
+            while (await reminders.CountAsync(token) < 2)
+                await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+
+            Assert.Equal(new[] { 14, 14 }, await reminders.ToListAsync(token));
+        }
+        finally
+        {
+            await scheduler.Shutdown(waitForJobsToComplete: true);
+        }
+    }
+
+    private async Task<int> CreatePolicyAsync(bool createTasks = true, DateTimeOffset? issuedAt = null)
     {
         await using var context = database.CreateContext();
         var submission = new Submission(new Broker("Policy file API broker"), new Insured("Policy file API insured"),
@@ -129,14 +166,14 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         context.Quotes.Add(quote);
         await context.SaveChangesAsync();
 
-        var issuedAt = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
-        var request = new BindRequest(quote.Options[0].Id, issuedAt);
+        var bindTime = issuedAt ?? new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var request = new BindRequest(quote.Options[0].Id, bindTime);
         request.StartChecking();
-        request.Complete(issuedAt, []);
+        request.Complete(bindTime, []);
         context.BindRequests.Add(request);
         await context.SaveChangesAsync();
 
-        var policy = new Policy(request.Id, issuedAt);
+        var policy = new Policy(request.Id, bindTime);
         context.Policies.Add(policy);
         await context.SaveChangesAsync();
 
