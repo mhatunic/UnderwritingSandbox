@@ -13,6 +13,9 @@ internal static class PolicyFileEndpoints
 
     public static void MapPolicyFileEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/policies/post-bind-tasks/overdue", async (IPolicyFileStore store, CancellationToken cancellationToken) =>
+            Results.Ok(await store.GetOverdueTasksAsync(cancellationToken)));
+
         var policies = app.MapGroup("/api/policies/{policyId:int:min(1)}");
         policies.MapGet("/file", GetFileAsync);
         policies.MapPut("/post-bind-tasks/{taskId:int:min(1)}/rationale", CompleteRationaleAsync);

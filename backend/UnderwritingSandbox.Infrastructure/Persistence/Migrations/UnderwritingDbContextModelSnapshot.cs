@@ -134,6 +134,34 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                     b.ToTable("Insureds", (string)null);
                 });
 
+            modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PostBindTaskId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReminderDay")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostBindTaskId", "ReminderDay")
+                        .IsUnique();
+
+                    b.ToTable("PostBindReminders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PostBindReminders_ReminderDay", "\"ReminderDay\" IN (14, 21)");
+                        });
+                });
+
             modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindTask", b =>
                 {
                     b.Property<int>("Id")
@@ -597,6 +625,15 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Broker");
+                });
+
+            modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindReminder", b =>
+                {
+                    b.HasOne("UnderwritingSandbox.Domain.PostBind.PostBindTask", null)
+                        .WithMany()
+                        .HasForeignKey("PostBindTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UnderwritingSandbox.Domain.PostBind.PostBindTask", b =>

@@ -7,6 +7,18 @@
   margin-bottom: 16px;
 }
 
+.policy-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.policy-list-actions .policy-details-link {
+  padding: 10px 14px;
+  font-size: 0.875rem;
+}
+
 .policy-list-header h2 {
   margin: 0;
 }

@@ -13,6 +13,11 @@ export const routes: Routes = [
   { path: 'submissions/:id/:phase', component: SubmissionDetailPage },
   { path: 'submissions/:id', component: SubmissionDetailPage },
   {
+    path: 'policies/overdue',
+    title: 'Zakašnjeli zadaci',
+    loadComponent: () => import('./policies/overdue-tasks').then(page => page.OverdueTasksPage),
+  },
+  {
     path: 'policies/:policyId',
     title: 'Dosje police',
     loadComponent: () => import('./policies/policy-file').then(page => page.PolicyFilePage),

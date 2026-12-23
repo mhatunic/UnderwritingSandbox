@@ -22,9 +22,24 @@ public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvide
                     .OrderBy(task => task.Id)
                     .Select(task => new PolicyFileTask(task.Id, task.Type.ToString(), task.DueAt,
                         task.CompletedAt == null ? "Open" : "Completed", task.CompletedAt, task.Rationale,
-                        task.DocumentFileName))
+                        task.DocumentFileName, context.PostBindReminders
+                            .Where(reminder => reminder.PostBindTaskId == task.Id)
+                            .OrderBy(reminder => reminder.ReminderDay)
+                            .Select(reminder => new PolicyTaskReminder(reminder.ReminderDay, reminder.CreatedAt))
+                            .ToList()))
                     .ToList()))
             .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return await context.PostBindTasks.AsNoTracking()
+            .Where(task => task.CompletedAt == null && task.DueAt < now)
+            .OrderBy(task => task.DueAt)
+            .ThenBy(task => task.Id)
+            .Select(task => new OverduePostBindTask(task.Id, task.PolicyId, task.Type.ToString(), task.DueAt))
+            .ToListAsync(cancellationToken);
+    }
 
     public Task<TaskCompletionOutcome> CompleteRationaleAsync(int policyId, int taskId, string rationale,
         CancellationToken cancellationToken) =>

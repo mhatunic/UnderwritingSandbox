@@ -102,6 +102,36 @@
   justify-self: start;
 }
 
+.file-task-reminders {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #d4e0ef;
+}
+
+.file-task-reminders h5 {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+}
+
+.file-task-reminders ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-task-reminders li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.875rem;
+}
+
+.file-task-reminders time {
+  color: #52667a;
+}
+
 .file-closure {
   margin-top: 24px;
   padding-top: 16px;

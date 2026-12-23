@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Quartz;
 using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.Brokers;
@@ -117,7 +119,108 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         await AssertOpenTasksAsync(client, $"/api/policies/{legacyPolicyId}");
     }
 
-    private async Task<int> CreatePolicyAsync(bool createTasks = true)
+    [Fact]
+    public async Task PolicyFileShowsRemindersForTheMatchingTaskAndPolicy()
+    {
+        await using var api = new PolicyApiFactory(database.ConnectionString);
+        using var client = api.CreateClient();
+        var policyId = await CreatePolicyAsync();
+        var otherPolicyId = await CreatePolicyAsync();
+        var path = $"/api/policies/{policyId}/file";
+        await using var context = database.CreateContext();
+        var documentation = await context.PostBindTasks.SingleAsync(task =>
+            task.PolicyId == policyId && task.Type == PostBindTaskType.UploadDocumentation);
+        var otherTask = await context.PostBindTasks.FirstAsync(task => task.PolicyId == otherPolicyId);
+
+        // Insert the reminders out of order to verify that the API sorts by reminder day.
+        context.PostBindReminders.AddRange(
+            new PostBindReminder(documentation.Id, 21, documentation.DueAt),
+            new PostBindReminder(documentation.Id, 14, documentation.DueAt.AddDays(-6)),
+            new PostBindReminder(otherTask.Id, 14, otherTask.DueAt.AddDays(-7)));
+        await context.SaveChangesAsync();
+
+        var file = Assert.IsType<PolicyFileDetails>(await client.GetFromJsonAsync<PolicyFileDetails>(path));
+        var task = Assert.Single(file.PostBindTasks, item => item.Id == documentation.Id);
+        Assert.Equal(new[]
+        {
+            new PolicyTaskReminder(14, documentation.DueAt.AddDays(-6)),
+            new PolicyTaskReminder(21, documentation.DueAt)
+        }, task.Reminders.ToArray());
+        Assert.Empty(Assert.Single(file.PostBindTasks, item => item.Id != documentation.Id).Reminders);
+    }
+
+    [Fact]
+    public async Task OverdueListUsesTheExactDeadlineAndDropsCompletedTasksWithoutWaitingForQuartz()
+    {
+        var now = new DateTimeOffset(2027, 1, 12, 10, 0, 0, TimeSpan.Zero);
+        await using var api = new PolicyApiFactory(database.ConnectionString, new FixedClock(now));
+        using var client = api.CreateClient();
+        var overduePolicyId = await CreatePolicyAsync(issuedAt: now.AddDays(-21).AddMinutes(-1));
+        var dueNowPolicyId = await CreatePolicyAsync(issuedAt: now.AddDays(-21));
+        var futurePolicyId = await CreatePolicyAsync(issuedAt: now.AddDays(-21).AddMinutes(1));
+        var targetPolicies = new[] { overduePolicyId, dueNowPolicyId, futurePolicyId };
+        const string overduePath = "/api/policies/post-bind-tasks/overdue";
+
+        var rows = await client.GetFromJsonAsync<OverduePostBindTask[]>(overduePath);
+        Assert.NotNull(rows);
+        var overdue = rows.Where(row => targetPolicies.Contains(row.PolicyId)).ToArray();
+        Assert.Equal(2, overdue.Length);
+        Assert.All(overdue, row =>
+        {
+            Assert.Equal(overduePolicyId, row.PolicyId);
+            Assert.Equal(now.AddMinutes(-1), row.DueAt);
+        });
+        Assert.Equal(overdue.Select(row => row.TaskId).Order(), overdue.Select(row => row.TaskId));
+
+        var rationale = Assert.Single(overdue, row => row.Type == "UnderwritingRationale");
+        using var completed = await client.PutAsJsonAsync(
+            $"/api/policies/{overduePolicyId}/post-bind-tasks/{rationale.TaskId}/rationale",
+            new { rationale = "Review completed." });
+        Assert.Equal(HttpStatusCode.NoContent, completed.StatusCode);
+
+        var updated = await client.GetFromJsonAsync<OverduePostBindTask[]>(overduePath);
+        Assert.NotNull(updated);
+        var remaining = Assert.Single(updated, row => targetPolicies.Contains(row.PolicyId));
+        Assert.Equal(overduePolicyId, remaining.PolicyId);
+        Assert.Equal("UploadDocumentation", remaining.Type);
+    }
+
+    [Fact]
+    public async Task RegisteredQuartzJobRunsTheReminderStoreAndHasADailyUtcTrigger()
+    {
+        await using var api = new PolicyApiFactory(database.ConnectionString);
+        var policyId = await CreatePolicyAsync(issuedAt: DateTimeOffset.UtcNow.AddDays(-15));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        var scheduler = await api.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(token);
+        var trigger = Assert.IsAssignableFrom<ICronTrigger>(
+            await scheduler.GetTrigger(new TriggerKey("daily-post-bind-reminders"), token));
+        Assert.Equal("0 0 8 * * ?", trigger.CronExpressionString);
+        Assert.Equal(TimeZoneInfo.Utc.Id, trigger.TimeZone.Id);
+
+        await scheduler.Start(token);
+        try
+        {
+            await scheduler.TriggerJob(trigger.JobKey, token);
+            await using var context = database.CreateContext();
+            var reminders =
+                from reminder in context.PostBindReminders
+                join task in context.PostBindTasks on reminder.PostBindTaskId equals task.Id
+                where task.PolicyId == policyId
+                select reminder.ReminderDay;
+
+            while (await reminders.CountAsync(token) < 2)
+                await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+
+            Assert.Equal(new[] { 14, 14 }, await reminders.ToListAsync(token));
+        }
+        finally
+        {
+            await scheduler.Shutdown(waitForJobsToComplete: true);
+        }
+    }
+
+    private async Task<int> CreatePolicyAsync(bool createTasks = true, DateTimeOffset? issuedAt = null)
     {
         await using var context = database.CreateContext();
         var submission = new Submission(new Broker("Policy file API broker"), new Insured("Policy file API insured"),
@@ -129,14 +232,14 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         context.Quotes.Add(quote);
         await context.SaveChangesAsync();
 
-        var issuedAt = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
-        var request = new BindRequest(quote.Options[0].Id, issuedAt);
+        var bindTime = issuedAt ?? new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var request = new BindRequest(quote.Options[0].Id, bindTime);
         request.StartChecking();
-        request.Complete(issuedAt, []);
+        request.Complete(bindTime, []);
         context.BindRequests.Add(request);
         await context.SaveChangesAsync();
 
-        var policy = new Policy(request.Id, issuedAt);
+        var policy = new Policy(request.Id, bindTime);
         context.Policies.Add(policy);
         await context.SaveChangesAsync();
 
@@ -171,10 +274,24 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
     private sealed record OpenTask(int Id, string Type, DateTimeOffset DueAt);
     private sealed record ClosedFile(DateTimeOffset FileClosedAt);
 
-    private sealed class PolicyApiFactory(string connectionString) : WebApplicationFactory<Program>
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class PolicyApiFactory(string connectionString, TimeProvider? timeProvider = null)
+        : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureTestServices(services => services.RemoveAll<IHostedService>());
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+                if (timeProvider is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(timeProvider);
+                }
+            });
 
         protected override IHost CreateHost(IHostBuilder builder)
         {

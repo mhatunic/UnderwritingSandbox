@@ -6,6 +6,8 @@ public interface IPolicyFileStore
 {
     Task<PolicyFileDetails?> GetAsync(int policyId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken);
+
     Task<TaskCompletionOutcome> CompleteRationaleAsync(int policyId, int taskId, string rationale,
         CancellationToken cancellationToken);
 
@@ -19,7 +21,12 @@ public sealed record PolicyFileDetails(int PolicyId, DateTimeOffset IssuedAt, Da
     int SubmissionId, int QuoteId, int QuoteOptionId, IReadOnlyList<PolicyFileTask> PostBindTasks);
 
 public sealed record PolicyFileTask(int Id, string Type, DateTimeOffset DueAt, string Status,
-    DateTimeOffset? CompletedAt, string? Rationale, string? DocumentFileName);
+    DateTimeOffset? CompletedAt, string? Rationale, string? DocumentFileName,
+    IReadOnlyList<PolicyTaskReminder> Reminders);
+
+public sealed record PolicyTaskReminder(int ReminderDay, DateTimeOffset CreatedAt);
+
+public sealed record OverduePostBindTask(int TaskId, int PolicyId, string Type, DateTimeOffset DueAt);
 
 public enum TaskCompletionOutcome
 {

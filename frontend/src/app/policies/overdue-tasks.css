@@ -1,0 +1,31 @@
+.overdue-back {
+  display: inline-block;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.overdue-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.overdue-header h2 {
+  margin: 0;
+}
+
+table {
+  white-space: normal;
+}
+
+td time,
+td a {
+  white-space: nowrap;
+}
+
+td a {
+  font-weight: 600;
+}
