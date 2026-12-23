@@ -163,6 +163,13 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
 
         var rows = await client.GetFromJsonAsync<OverduePostBindTask[]>(overduePath);
         Assert.NotNull(rows);
+        async Task<PolicyFileDetails> GetFileAsync(int policyId) =>
+            Assert.IsType<PolicyFileDetails>(await client.GetFromJsonAsync<PolicyFileDetails>($"/api/policies/{policyId}/file"));
+
+        Assert.All((await GetFileAsync(overduePolicyId)).PostBindTasks, task => Assert.True(task.IsOverdue));
+        Assert.All((await GetFileAsync(dueNowPolicyId)).PostBindTasks, task => Assert.False(task.IsOverdue));
+        Assert.All((await GetFileAsync(futurePolicyId)).PostBindTasks, task => Assert.False(task.IsOverdue));
+
         var overdue = rows.Where(row => targetPolicies.Contains(row.PolicyId)).ToArray();
         Assert.Equal(2, overdue.Length);
         Assert.All(overdue, row =>
@@ -183,6 +190,9 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         var remaining = Assert.Single(updated, row => targetPolicies.Contains(row.PolicyId));
         Assert.Equal(overduePolicyId, remaining.PolicyId);
         Assert.Equal("UploadDocumentation", remaining.Type);
+        var completedTask = Assert.Single((await GetFileAsync(overduePolicyId)).PostBindTasks, task => task.Id == rationale.TaskId);
+        Assert.Equal("Completed", completedTask.Status);
+        Assert.False(completedTask.IsOverdue);
     }
 
     [Fact]

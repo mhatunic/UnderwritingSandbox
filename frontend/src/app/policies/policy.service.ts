@@ -28,6 +28,7 @@ export interface OverduePostBindTask extends Pick<PolicyTaskReference, 'type' | 
 }
 
 export interface PolicyFileTask extends IssuedPolicyTask {
+  isOverdue: boolean;
   completedAt: string | null;
   rationale: string | null;
   documentFileName: string | null;

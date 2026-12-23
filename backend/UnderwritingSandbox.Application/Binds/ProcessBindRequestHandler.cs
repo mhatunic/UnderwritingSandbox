@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Events;
@@ -22,7 +23,12 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
         }
 
         if (await requests.TryRejectExpiredAsync(message.BindRequestId, cancellationToken))
+        {
+            Activity.Current?.SetTag("underwriting.bind.status", nameof(BindRequestStatus.Rejected));
+            logger.LogInformation("Bind request {BindRequestId} finished with status {BindStatus} after its deadline.",
+                message.BindRequestId, BindRequestStatus.Rejected);
             return;
+        }
 
         var request = await requests.FindForUpdateAsync(message.BindRequestId, cancellationToken);
         if (request is null)
@@ -43,7 +49,13 @@ public sealed class ProcessBindRequestHandler(IBindRequestStore requests, IQuote
 
         var evaluation = await EvaluateAsync(request, brokerRegion, cancellationToken);
         if (!await requests.TrySaveOutcomeAsync(request, messageId, evaluation, cancellationToken))
+        {
             logger.LogInformation("Bind request {BindRequestId} was already completed during processing.", request.Id);
+            return;
+        }
+
+        Activity.Current?.SetTag("underwriting.bind.status", request.Status.ToString());
+        logger.LogInformation("Bind request {BindRequestId} finished with status {BindStatus}.", request.Id, request.Status);
     }
 
     private async Task<BindEvaluation> EvaluateAsync(BindRequest request, string brokerRegion,
