@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Quartz;
 using StackExchange.Redis;
 using UnderwritingSandbox.Api.Authority;
@@ -52,6 +54,18 @@ using UnderwritingSandbox.Infrastructure.Submissions;
 const string brokerCheckRegion = "EUROPE";
 
 var builder = WebApplication.CreateBuilder(args);
+var consoleTracingEnabled = builder.Configuration.GetValue<bool>("Observability:ConsoleTracingEnabled");
+
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("UnderwritingSandbox.Api"))
+    .WithTracing(tracing =>
+    {
+        tracing.AddAspNetCoreInstrumentation();
+
+        if (consoleTracingEnabled)
+            tracing.AddConsoleExporter();
+    });
+
 builder.Services.AddOptions<FeatureOptions>().BindConfiguration(FeatureOptions.SectionName);
 builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddScoped<CreateSubmissionHandler>();

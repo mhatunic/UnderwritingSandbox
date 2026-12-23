@@ -105,6 +105,7 @@ services:
       dockerfile: UnderwritingSandbox.Api/Dockerfile
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
+      Observability__ConsoleTracingEnabled: "${BIND_TRACES_CONSOLE:-false}"
       Features__PortfolioDashboardEnabled: "${PORTFOLIO_DASHBOARD_ENABLED:-false}"
       MongoReadModel__ConnectionString: "mongodb://mongodb:27017"
       ConnectionStrings__Redis: "redis:6379"

@@ -43,8 +43,13 @@
           <article class="file-task" [attr.aria-labelledby]="'task-title-' + task.id">
             <header class="file-task-header">
               <h4 [id]="'task-title-' + task.id">{{ taskLabels[task.type] }}</h4>
-              <span class="file-status" [class.is-complete]="task.status === 'Completed'">
-                {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
+              <span class="file-status" [class.is-complete]="task.status === 'Completed'"
+                [class.is-overdue]="task.isOverdue">
+                @if (task.isOverdue) {
+                  Zakašnjelo
+                } @else {
+                  {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
+                }
               </span>
             </header>
             <p class="file-task-date">Rok

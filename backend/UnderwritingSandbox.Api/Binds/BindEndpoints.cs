@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using UnderwritingSandbox.Application.Binds;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Domain.Binds;
@@ -28,8 +29,7 @@ internal static class BindEndpoints
                 var result = await handler.HandleAsync(submissionId, quoteId, optionId, cancellationToken);
                 return result switch
                 {
-                    RequestBindResult.Accepted accepted =>
-                        Results.Accepted(StatusPath(accepted.Request.Id), ToResponse(accepted.Request)),
+                    RequestBindResult.Accepted accepted => ToAcceptedResponse(accepted.Request),
                     RequestBindResult.NotFound => Results.NotFound(new
                     {
                         message = "Quote opcija nije pronađena za ovaj submission i quote."
@@ -44,6 +44,12 @@ internal static class BindEndpoints
             var request = await requests.FindAsync(requestId, cancellationToken);
             return request is null ? Results.NotFound() : Results.Ok(ToResponse(request));
         });
+    }
+
+    private static IResult ToAcceptedResponse(BindRequest request)
+    {
+        Activity.Current?.SetTag("underwriting.bind.request_id", request.Id);
+        return Results.Accepted(StatusPath(request.Id), ToResponse(request));
     }
 
     private static string StatusPath(int requestId) => $"/bind-requests/{requestId}";

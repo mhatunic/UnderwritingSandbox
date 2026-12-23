@@ -10,8 +10,10 @@ namespace UnderwritingSandbox.Infrastructure.Policies;
 
 public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvider timeProvider) : IPolicyFileStore
 {
-    public Task<PolicyFileDetails?> GetAsync(int policyId, CancellationToken cancellationToken) =>
-        (from policy in context.Policies.AsNoTracking()
+    public Task<PolicyFileDetails?> GetAsync(int policyId, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return (from policy in context.Policies.AsNoTracking()
             join request in context.BindRequests on policy.BindRequestId equals request.Id
             join option in context.Set<QuoteOption>() on request.QuoteOptionId equals option.Id
             join quote in context.Quotes on option.QuoteId equals quote.Id
@@ -21,7 +23,8 @@ public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvide
                 context.PostBindTasks.Where(task => task.PolicyId == policy.Id)
                     .OrderBy(task => task.Id)
                     .Select(task => new PolicyFileTask(task.Id, task.Type.ToString(), task.DueAt,
-                        task.CompletedAt == null ? "Open" : "Completed", task.CompletedAt, task.Rationale,
+                        task.CompletedAt == null ? "Open" : "Completed",
+                        task.CompletedAt == null && task.DueAt < now, task.CompletedAt, task.Rationale,
                         task.DocumentFileName, context.PostBindReminders
                             .Where(reminder => reminder.PostBindTaskId == task.Id)
                             .OrderBy(reminder => reminder.ReminderDay)
@@ -29,6 +32,7 @@ public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvide
                             .ToList()))
                     .ToList()))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken)
     {
