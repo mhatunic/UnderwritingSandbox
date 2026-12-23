@@ -60,7 +60,9 @@ builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource => resource.AddService("UnderwritingSandbox.Api"))
     .WithTracing(tracing =>
     {
-        tracing.AddAspNetCoreInstrumentation();
+        tracing
+            .AddAspNetCoreInstrumentation()
+            .AddSource(BindTelemetry.SourceName);
 
         if (consoleTracingEnabled)
             tracing.AddConsoleExporter();

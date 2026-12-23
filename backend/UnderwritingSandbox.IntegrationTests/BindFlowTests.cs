@@ -186,7 +186,7 @@ public sealed class BindFlowTests(BindApiFixture fixture, ITestOutputHelper outp
         Assert.Contains(report.Checks, check => check.Code == "CUSTOMER_VALIDATION" && check.Status == status);
     }
 
-    private static async Task<(int SubmissionId, int BrokerId, int QuoteId, int FirstOptionId, int OptionId)>
+    internal static async Task<(int SubmissionId, int BrokerId, int QuoteId, int FirstOptionId, int OptionId)>
         CreateEligibleQuoteAsync(HttpClient client)
     {
         const string insuredName = "Bind E2E Test Customer";

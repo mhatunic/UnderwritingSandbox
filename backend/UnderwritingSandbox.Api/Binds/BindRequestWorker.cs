@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using RabbitMQ.Client.Exceptions;
@@ -74,7 +75,14 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
     private async Task ProcessDeliveryAsync(IChannel channel, BasicDeliverEventArgs delivery,
         CancellationToken stoppingToken)
     {
-        var retryCount = ReadRetryCount(delivery.BasicProperties.Headers);
+        var headers = delivery.BasicProperties.Headers;
+        var parent = BindRabbitMqDelivery.ReadTraceContext(headers);
+        using var activity = BindTelemetry.Source.StartActivity("bind.requested process", ActivityKind.Consumer, parent);
+        var retryCount = ReadRetryCount(headers);
+        activity?.SetTag("messaging.system", "rabbitmq");
+        activity?.SetTag("messaging.destination.name", BindRabbitMqTopology.RequestsQueue);
+        activity?.SetTag("messaging.message.id", delivery.BasicProperties.MessageId);
+        activity?.SetTag("underwriting.bind.retry_count", retryCount);
         var message = BindRabbitMqDelivery.ReadRequest(delivery.Body.Span);
 
         if (message is null)
@@ -85,6 +93,7 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
             return;
         }
 
+        activity?.SetTag("underwriting.bind.request_id", message.BindRequestId);
         var messageId = delivery.BasicProperties.MessageId;
         if (!BindRabbitMqDelivery.IsValidMessageId(messageId))
         {
@@ -112,6 +121,7 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
+            activity?.SetStatus(ActivityStatusCode.Error);
             var stages = BindRabbitMqTopology.RetryStages;
             var canRetry = attempts < stages.Count;
             var destination = canRetry ? stages[attempts].RoutingKey : BindRabbitMqTopology.DeadLetterRoutingKey;

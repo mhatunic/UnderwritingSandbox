@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,9 @@ public sealed class EfBindRequestStore(UnderwritingDbContext context, TimeProvid
 
         var message = new BindRequested(request.Id);
         var payload = JsonSerializer.Serialize(message, JsonSerializerOptions.Web);
-        context.OutboxMessages.Add(new BindOutboxMessage(message.GetMessageId(), request.Id, payload, request.RequestedAt));
+        var activity = Activity.Current is { IdFormat: ActivityIdFormat.W3C } current ? current : null;
+        context.OutboxMessages.Add(new BindOutboxMessage(message.GetMessageId(), request.Id, payload, request.RequestedAt,
+            activity?.Id, activity?.TraceStateString));
         await context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken); 

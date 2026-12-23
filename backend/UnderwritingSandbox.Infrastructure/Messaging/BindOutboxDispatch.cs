@@ -10,7 +10,7 @@ public sealed class BindOutboxDispatch(UnderwritingDbContext context, RabbitMqBi
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         var pending = await context.OutboxMessages.FromSqlRaw("""
-            SELECT "MessageId", "BindRequestId", "Payload", "CreatedAt", "PublishedAt"
+            SELECT "MessageId", "BindRequestId", "Payload", "CreatedAt", "PublishedAt", "TraceParent", "TraceState"
             FROM "OutboxMessages"
             WHERE "PublishedAt" IS NULL
             ORDER BY "CreatedAt", "MessageId"
