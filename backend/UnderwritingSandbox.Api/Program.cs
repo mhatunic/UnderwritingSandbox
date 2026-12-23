@@ -56,6 +56,14 @@ const string brokerCheckRegion = "EUROPE";
 const string readinessTag = "ready";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddSimpleConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.SingleLine = true;
+});
+builder.Logging.Configure(options =>
+    options.ActivityTrackingOptions = ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId);
+
 var consoleTracingEnabled = builder.Configuration.GetValue<bool>("Observability:ConsoleTracingEnabled");
 
 builder.Services.AddOpenTelemetry()

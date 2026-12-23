@@ -53,15 +53,18 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
         };
         consumer.ReceivedAsync += async (_, delivery) =>
         {
+            var parent = BindRabbitMqDelivery.ReadTraceContext(delivery.BasicProperties.Headers);
+            using var activity = BindTelemetry.Source.StartActivity("bind.requested process", ActivityKind.Consumer, parent);
             try
             {
-                await ProcessDeliveryAsync(channel, delivery, stoppingToken);
+                await ProcessDeliveryAsync(channel, delivery, activity, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
             }
             catch (Exception exception) when (exception is RabbitMQClientException or IOException or TimeoutException)
             {
+                activity?.SetStatus(ActivityStatusCode.Error);
                 logger.LogWarning(exception, "Bind consumer could not transfer or acknowledge a delivery. Reopening its channel.");
                 subscriptionEnded.TrySetResult();
             }
@@ -73,12 +76,9 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
     }
 
     private async Task ProcessDeliveryAsync(IChannel channel, BasicDeliverEventArgs delivery,
-        CancellationToken stoppingToken)
+        Activity? activity, CancellationToken stoppingToken)
     {
-        var headers = delivery.BasicProperties.Headers;
-        var parent = BindRabbitMqDelivery.ReadTraceContext(headers);
-        using var activity = BindTelemetry.Source.StartActivity("bind.requested process", ActivityKind.Consumer, parent);
-        var retryCount = ReadRetryCount(headers);
+        var retryCount = ReadRetryCount(delivery.BasicProperties.Headers);
         activity?.SetTag("messaging.system", "rabbitmq");
         activity?.SetTag("messaging.destination.name", BindRabbitMqTopology.RequestsQueue);
         activity?.SetTag("messaging.message.id", delivery.BasicProperties.MessageId);
@@ -112,6 +112,9 @@ internal sealed class BindRequestWorker(BindRabbitMqConnection connections, ISer
                 0, "invalid-retry-count", stoppingToken);
             return;
         }
+
+        logger.LogInformation("Processing Bind request {BindRequestId}, retry {RetryCount}.",
+            message.BindRequestId, attempts);
 
         try
         {

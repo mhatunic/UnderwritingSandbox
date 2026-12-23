@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using Confluent.Kafka;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace UnderwritingSandbox.Infrastructure.Messaging;
 
-public sealed class UnderwritingKafkaPublisher(IOptions<UnderwritingKafkaOptions> options) : IDisposable
+public sealed class UnderwritingKafkaPublisher(IOptions<UnderwritingKafkaOptions> options,
+    ILogger<UnderwritingKafkaPublisher> logger) : IDisposable
 {
     private readonly string _topic = options.Value.Topic;
     private readonly IProducer<string, string> _producer = new ProducerBuilder<string, string>(new ProducerConfig
@@ -38,10 +40,14 @@ public sealed class UnderwritingKafkaPublisher(IOptions<UnderwritingKafkaOptions
 
             if (delivery.Status != PersistenceStatus.Persisted)
                 throw new InvalidOperationException($"Kafka did not confirm persistence for event {message.EventId}.");
+
+            logger.LogInformation("Published underwriting event {UnderwritingEventId} to Kafka.", message.EventId);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             activity?.SetStatus(ActivityStatusCode.Error);
+            logger.LogWarning(exception, "Kafka publish failed for underwriting event {UnderwritingEventId}.",
+                message.EventId);
             throw;
         }
     }

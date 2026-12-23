@@ -65,10 +65,13 @@ internal sealed class UnderwritingAuditConsumer(IServiceScopeFactory scopeFactor
 
                     // A duplicate is safe to commit as the original audit row already exists.
                     consumer.Commit(record);
+                    logger.LogInformation("Audit consumer committed {UnderwritingEventType} event {UnderwritingEventId}.",
+                        @event.EventType, @event.EventId);
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {
                     activity?.SetStatus(ActivityStatusCode.Error);
+                    logger.LogWarning("Audit consumer failed to process Kafka record {KafkaOffset}.", record.TopicPartitionOffset);
                     // The local read position already advanced. Rejoin from committed offsets instead of reading past this record.
                     throw new InvalidOperationException($"Audit processing failed at {record.TopicPartitionOffset}.", exception);
                 }

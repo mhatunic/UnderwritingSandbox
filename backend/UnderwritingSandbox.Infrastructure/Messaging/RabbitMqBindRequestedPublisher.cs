@@ -41,6 +41,7 @@ public sealed class RabbitMqBindRequestedPublisher(BindRabbitMqConnection connec
             await channel.BasicPublishAsync(BindRabbitMqTopology.Exchange, BindRabbitMqTopology.RequestedRoutingKey,
                 mandatory: true, basicProperties: properties, body: Encoding.UTF8.GetBytes(message.Payload),
                 cancellationToken: timeout.Token);
+            logger.LogInformation("Published Bind request {BindRequestId} to RabbitMQ.", message.BindRequestId);
             return true;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&

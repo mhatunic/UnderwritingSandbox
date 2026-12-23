@@ -59,17 +59,22 @@ internal sealed class PortfolioPolicyBoundConsumer(MongoPortfolioReadModel portf
                     var @event = UnderwritingKafkaEventReader.Read(record.Message);
                     activity?.SetTag("messaging.message.id", @event.EventId.ToString());
                     activity?.SetTag("underwriting.event.type", @event.EventType);
-                    if (@event.EventType == UnderwritingEventTypes.PolicyBound)
+                    var projectsPolicy = @event.EventType == UnderwritingEventTypes.PolicyBound;
+                    if (projectsPolicy)
                     {
                         var policy = ReadPolicy(@event);
                         await portfolio.UpsertAsync(policy, stoppingToken);
                     }
 
                     consumer.Commit(record);
+                    logger.LogInformation(
+                        "Portfolio consumer committed {UnderwritingEventType} event {UnderwritingEventId}; policy projected: {PolicyProjected}.",
+                        @event.EventType, @event.EventId, projectsPolicy);
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {
                     activity?.SetStatus(ActivityStatusCode.Error);
+                    logger.LogWarning("Portfolio consumer failed to process Kafka record {KafkaOffset}.", record.TopicPartitionOffset);
                     // Rejoin from the committed offset instead of consuming past the failed record.
                     throw new InvalidOperationException($"Portfolio processing failed at {record.TopicPartitionOffset}.", exception);
                 }
