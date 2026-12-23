@@ -13,6 +13,7 @@ using UnderwritingSandbox.Api.Brokers;
 using UnderwritingSandbox.Api.Customers;
 using UnderwritingSandbox.Api.Events;
 using UnderwritingSandbox.Api.Features;
+using UnderwritingSandbox.Api.Health;
 using UnderwritingSandbox.Api.Licensing;
 using UnderwritingSandbox.Api.MaximumLineSize;
 using UnderwritingSandbox.Api.Policies;
@@ -52,6 +53,7 @@ using UnderwritingSandbox.Infrastructure.Sanctions;
 using UnderwritingSandbox.Infrastructure.Submissions;
 
 const string brokerCheckRegion = "EUROPE";
+const string readinessTag = "ready";
 
 var builder = WebApplication.CreateBuilder(args);
 var consoleTracingEnabled = builder.Configuration.GetValue<bool>("Observability:ConsoleTracingEnabled");
@@ -153,8 +155,12 @@ builder.Services.AddStackExchangeRedisCache(options =>
 });
 builder.Services.AddSingleton<CachedPortfolioTotals>();
 builder.Services.AddHostedService<PortfolioPolicyBoundConsumer>();
+var readinessTimeout = TimeSpan.FromSeconds(5);
 builder.Services.AddHealthChecks()
-    .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", timeout: TimeSpan.FromSeconds(5));
+    .AddCheck<PostgreSqlHealthCheck>("postgresql", tags: [readinessTag], timeout: readinessTimeout)
+    .AddCheck<MongoQuoteReadModelHealthCheck>("mongodb", tags: [readinessTag], timeout: readinessTimeout)
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [readinessTag], timeout: readinessTimeout)
+    .AddCheck<KafkaHealthCheck>("kafka", tags: [readinessTag], timeout: readinessTimeout);
 builder.Services.AddScoped<AddQuoteOptionHandler>();
 builder.Services.AddScoped<OverrideQuoteRateChangeHandler>();
 builder.Services.AddScoped<QuoteEventPublisher>();
@@ -254,6 +260,15 @@ app.MapGet("/health", () => Results.Ok(new
     status = "Healthy",
     service = "UnderwritingSandbox.Api"
 }));
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains(readinessTag),
+    ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new
+    {
+        status = report.Status.ToString(),
+        checks = report.Entries.ToDictionary(entry => entry.Key, entry => entry.Value.Status.ToString())
+    }, context.RequestAborted)
+});
 app.MapHealthChecks("/health/mongodb",
     new HealthCheckOptions { Predicate = check => check.Name == "mongodb" });
 
