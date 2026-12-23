@@ -62,7 +62,7 @@ builder.Services.AddOpenTelemetry()
     {
         tracing
             .AddAspNetCoreInstrumentation()
-            .AddSource(BindTelemetry.SourceName);
+            .AddSource(BindTelemetry.SourceName, UnderwritingKafkaTelemetry.SourceName);
 
         if (consoleTracingEnabled)
             tracing.AddConsoleExporter();

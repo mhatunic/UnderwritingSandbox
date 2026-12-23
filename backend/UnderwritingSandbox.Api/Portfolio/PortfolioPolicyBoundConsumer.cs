@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
@@ -52,9 +53,12 @@ internal sealed class PortfolioPolicyBoundConsumer(MongoPortfolioReadModel portf
             while (!stoppingToken.IsCancellationRequested)
             {
                 var record = consumer.Consume(stoppingToken);
+                using var activity = UnderwritingKafkaTelemetry.StartProcessing(record, kafka.PortfolioGroupId);
                 try
                 {
                     var @event = UnderwritingKafkaEventReader.Read(record.Message);
+                    activity?.SetTag("messaging.message.id", @event.EventId.ToString());
+                    activity?.SetTag("underwriting.event.type", @event.EventType);
                     if (@event.EventType == UnderwritingEventTypes.PolicyBound)
                     {
                         var policy = ReadPolicy(@event);
@@ -65,6 +69,7 @@ internal sealed class PortfolioPolicyBoundConsumer(MongoPortfolioReadModel portf
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {
+                    activity?.SetStatus(ActivityStatusCode.Error);
                     // Rejoin from the committed offset instead of consuming past the failed record.
                     throw new InvalidOperationException($"Portfolio processing failed at {record.TopicPartitionOffset}.", exception);
                 }

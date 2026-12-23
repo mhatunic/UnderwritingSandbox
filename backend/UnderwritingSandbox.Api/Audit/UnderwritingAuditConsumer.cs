@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
 using UnderwritingSandbox.Application.Audit;
@@ -50,9 +51,12 @@ internal sealed class UnderwritingAuditConsumer(IServiceScopeFactory scopeFactor
             while (!stoppingToken.IsCancellationRequested)
             {
                 var record = consumer.Consume(stoppingToken);
+                using var activity = UnderwritingKafkaTelemetry.StartProcessing(record, kafka.AuditGroupId);
                 try
                 {
                     var @event = UnderwritingKafkaEventReader.Read(record.Message);
+                    activity?.SetTag("messaging.message.id", @event.EventId.ToString());
+                    activity?.SetTag("underwriting.event.type", @event.EventType);
                     await using (var scope = scopeFactory.CreateAsyncScope())
                     {
                         var store = scope.ServiceProvider.GetRequiredService<IAuditEntryStore>();
@@ -64,6 +68,7 @@ internal sealed class UnderwritingAuditConsumer(IServiceScopeFactory scopeFactor
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {
+                    activity?.SetStatus(ActivityStatusCode.Error);
                     // The local read position already advanced. Rejoin from committed offsets instead of reading past this record.
                     throw new InvalidOperationException($"Audit processing failed at {record.TopicPartitionOffset}.", exception);
                 }

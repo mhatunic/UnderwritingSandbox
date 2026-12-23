@@ -5,8 +5,11 @@ using System.Net.Http.Json;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Microsoft.EntityFrameworkCore;
+using MongoDB.Driver;
+using UnderwritingSandbox.Application.Events;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Infrastructure.Messaging;
+using UnderwritingSandbox.Infrastructure.Portfolio;
 using Xunit.Abstractions;
 
 namespace UnderwritingSandbox.IntegrationTests;
@@ -14,7 +17,7 @@ namespace UnderwritingSandbox.IntegrationTests;
 public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper output) : IClassFixture<BindApiFixture>
 {
     [Fact]
-    public async Task PreservesTraceContextFromHttpThroughOutboxAndRabbitMqRetry()
+    public async Task PreservesTraceContextThroughRabbitMqRetryAndPolicyBoundKafkaConsumers()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var token = deadline.Token;
@@ -50,10 +53,13 @@ public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper out
         var clientSpanId = ActivitySpanId.CreateRandom();
         const string traceState = "sandbox=retry-test";
         var spans = new ConcurrentQueue<Activity>();
-        var retryCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retryCompleted = new TaskCompletionSource<Activity>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var auditCompleted = new TaskCompletionSource<Activity>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var portfolioCompleted = new TaskCompletionSource<Activity>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var listener = new ActivityListener
         {
-            ShouldListenTo = source => source.Name is "Microsoft.AspNetCore" or BindTelemetry.SourceName,
+            ShouldListenTo = source => source.Name is
+                "Microsoft.AspNetCore" or BindTelemetry.SourceName or UnderwritingKafkaTelemetry.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = span =>
@@ -63,7 +69,22 @@ public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper out
 
                 spans.Enqueue(span);
                 if (span.Kind == ActivityKind.Consumer && span.GetTagItem("underwriting.bind.retry_count") is 1)
-                    retryCompleted.TrySetResult();
+                    retryCompleted.TrySetResult(span);
+
+                if (span.Kind == ActivityKind.Consumer &&
+                    span.GetTagItem("underwriting.event.type") is UnderwritingEventTypes.PolicyBound &&
+                    span.Status != ActivityStatusCode.Error)
+                {
+                    switch (span.GetTagItem("messaging.consumer.group.name"))
+                    {
+                        case "underwriting-audit":
+                            auditCompleted.TrySetResult(span);
+                            break;
+                        case "underwriting-portfolio":
+                            portfolioCompleted.TrySetResult(span);
+                            break;
+                    }
+                }
             }
         };
         ActivitySource.AddActivityListener(listener);
@@ -76,10 +97,12 @@ public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper out
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var accepted = Assert.IsType<AcceptedBind>(await response.Content.ReadFromJsonAsync<AcceptedBind>(token));
 
-        await retryCompleted.Task.WaitAsync(token);
+        var successfulDelivery = await retryCompleted.Task.WaitAsync(token);
         var server = Assert.Single(spans, span => span.Kind == ActivityKind.Server);
-        var published = Assert.Single(spans, span => span.Kind == ActivityKind.Producer);
-        var deliveries = spans.Where(span => span.Kind == ActivityKind.Consumer).ToArray();
+        var published = Assert.Single(spans, span => span.Source.Name == BindTelemetry.SourceName &&
+            span.Kind == ActivityKind.Producer);
+        var deliveries = spans.Where(span => span.Source.Name == BindTelemetry.SourceName &&
+            span.Kind == ActivityKind.Consumer).ToArray();
         Assert.Equal(clientSpanId, server.ParentSpanId);
         Assert.Equal(server.SpanId, published.ParentSpanId);
         Assert.Collection(deliveries,
@@ -94,8 +117,7 @@ public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper out
                 Assert.NotEqual(ActivityStatusCode.Error, retry.Status);
             });
         Assert.All(deliveries, span => Assert.Equal(published.SpanId, span.ParentSpanId));
-        Assert.All(spans, span => Assert.Equal(traceState, span.TraceStateString));
-        Assert.Equal(4, spans.Select(span => span.SpanId).Distinct().Count());
+        Assert.Equal(4, deliveries.Append(server).Append(published).Select(span => span.SpanId).Distinct().Count());
 
         var outbox = await database.OutboxMessages.SingleAsync(row => row.BindRequestId == accepted.RequestId, token);
         Assert.Equal(server.Id, outbox.TraceParent);
@@ -103,12 +125,46 @@ public sealed class BindTraceTests(BindApiFixture fixture, ITestOutputHelper out
         Assert.All(deliveries, span => Assert.Equal(outbox.MessageId, span.GetTagItem("messaging.message.id")));
         var bind = await database.BindRequests.SingleAsync(row => row.Id == accepted.RequestId, token);
         Assert.Equal(BindRequestStatus.Bound, bind.Status);
-        Assert.Single(await database.Policies.Where(row => row.BindRequestId == bind.Id).ToListAsync(token));
+        var policy = Assert.Single(await database.Policies.Where(row => row.BindRequestId == bind.Id).ToListAsync(token));
         Assert.Single(await database.InboxMessages.Where(row => row.BindRequestId == bind.Id).ToListAsync(token));
 
-        foreach (var span in spans)
+        var auditSpan = await auditCompleted.Task.WaitAsync(token);
+        var portfolioSpan = await portfolioCompleted.Task.WaitAsync(token);
+        var auditEntry = await database.AuditEntries.SingleAsync(row => row.SubmissionId == submissionId &&
+            row.EventType == UnderwritingEventTypes.PolicyBound, token);
+        // Consumer commits can finish before the dispatcher records its Kafka confirmation.
+        while (!await database.UnderwritingOutboxMessages.AnyAsync(
+                   row => row.EventId == auditEntry.EventId && row.PublishedAt != null, token))
+            await Task.Delay(50, token);
+        var kafkaOutbox = await database.UnderwritingOutboxMessages.SingleAsync(row => row.EventId == auditEntry.EventId, token);
+        Assert.Equal(successfulDelivery.Id, kafkaOutbox.TraceParent);
+        Assert.Equal(traceState, kafkaOutbox.TraceState);
+
+        var eventId = auditEntry.EventId.ToString();
+        var kafkaPublish = Assert.Single(spans, span => span.Source.Name == UnderwritingKafkaTelemetry.SourceName &&
+            span.Kind == ActivityKind.Producer && Equals(span.GetTagItem("messaging.message.id"), eventId));
+        Assert.Equal(successfulDelivery.SpanId, kafkaPublish.ParentSpanId);
+        Assert.All(new[] { auditSpan, portfolioSpan }, span =>
+        {
+            Assert.Equal(traceId, span.TraceId);
+            Assert.Equal(kafkaPublish.SpanId, span.ParentSpanId);
+            Assert.Equal(eventId, span.GetTagItem("messaging.message.id"));
+        });
+        Assert.NotEqual(auditSpan.SpanId, portfolioSpan.SpanId);
+        Assert.All(new[] { server, published, successfulDelivery, kafkaPublish, auditSpan, portfolioSpan },
+            span => Assert.Equal(traceState, span.TraceStateString));
+
+        var documents = fixture.GetMongoDatabase()
+            .GetCollection<BoundPolicyReadDocument>(MongoPortfolioReadModel.CollectionName);
+        var document = Assert.Single(await documents.Find(row => row.PolicyId == policy.Id).ToListAsync(token));
+        Assert.Equal(submissionId, document.SubmissionId);
+        Assert.Equal(optionId, document.QuoteOptionId);
+        Assert.Equal(120_000m, document.BoundLimit);
+
+        foreach (var span in new[] { server, published, deliveries[0], successfulDelivery, kafkaPublish, auditSpan, portfolioSpan })
             output.WriteLine($"TraceId={span.TraceId} SpanId={span.SpanId} Parent={span.ParentSpanId} " +
-                $"Operation={span.DisplayName} Retry={span.GetTagItem("underwriting.bind.retry_count")} Status={span.Status}");
+                $"Operation={span.DisplayName} Retry={span.GetTagItem("underwriting.bind.retry_count")} " +
+                $"Group={span.GetTagItem("messaging.consumer.group.name")} Status={span.Status}");
     }
 
     private sealed record AcceptedBind(int RequestId);
