@@ -19,6 +19,7 @@ public sealed class UnderwritingDbContext : DbContext
     public DbSet<BindRequest> BindRequests => Set<BindRequest>();
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<PostBindTask> PostBindTasks => Set<PostBindTask>();
+    public DbSet<PostBindReminder> PostBindReminders => Set<PostBindReminder>();
     public DbSet<PostBindTaskDocument> PostBindTaskDocuments => Set<PostBindTaskDocument>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<BindOutboxMessage> OutboxMessages => Set<BindOutboxMessage>();
@@ -134,6 +135,18 @@ public sealed class UnderwritingDbContext : DbContext
             entity.HasOne<Policy>().WithMany().HasForeignKey(task => task.PolicyId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(task => new { task.PolicyId, task.Type }).IsUnique();
+        });
+
+        modelBuilder.Entity<PostBindReminder>(entity =>
+        {
+            entity.ToTable("PostBindReminders", table => table.HasCheckConstraint(
+                "CK_PostBindReminders_ReminderDay",
+                $"\"ReminderDay\" IN ({PostBindReminder.FirstReminderDay}, {PostBindReminder.DueDateReminderDay})"));
+            entity.HasKey(reminder => reminder.Id);
+            entity.Property(reminder => reminder.Id).ValueGeneratedOnAdd();
+            entity.HasOne<PostBindTask>().WithMany().HasForeignKey(reminder => reminder.PostBindTaskId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(reminder => new { reminder.PostBindTaskId, reminder.ReminderDay }).IsUnique();
         });
 
         modelBuilder.Entity<PostBindTaskDocument>(entity =>

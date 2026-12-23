@@ -119,6 +119,54 @@ public sealed class PostBindTaskPersistenceTests(PostgreSqlFixture database) : I
         }
     }
 
+    [Fact]
+    public async Task AllowsDistinctReminderDaysAndTasksButRejectsTheSameTaskDayTwice()
+    {
+        await using var context = database.CreateContext();
+        var policy = await CreatePolicyWithTasksAsync(context);
+        var tasks = await context.PostBindTasks.Where(task => task.PolicyId == policy.Id).ToListAsync();
+        var documentation = tasks.Single(task => task.Type == PostBindTaskType.UploadDocumentation);
+        var rationale = tasks.Single(task => task.Type == PostBindTaskType.UnderwritingRationale);
+        var createdAt = new DateTimeOffset(2027, 1, 12, 10, 0, 0, TimeSpan.FromHours(2));
+
+        context.PostBindReminders.AddRange(
+            new PostBindReminder(documentation.Id, PostBindReminder.FirstReminderDay, createdAt.AddDays(-7)),
+            new PostBindReminder(documentation.Id, PostBindReminder.DueDateReminderDay, createdAt),
+            new PostBindReminder(rationale.Id, PostBindReminder.FirstReminderDay, createdAt.AddDays(-7)));
+        await context.SaveChangesAsync();
+
+        var stored = await context.PostBindReminders.AsNoTracking()
+            .Where(reminder => reminder.PostBindTaskId == documentation.Id)
+            .OrderBy(reminder => reminder.ReminderDay).ToListAsync();
+        Assert.Equal(new[] { 14, 21 }, stored.Select(reminder => reminder.ReminderDay));
+        Assert.Equal(createdAt.ToUniversalTime(), stored[1].CreatedAt);
+        Assert.Equal(TimeSpan.Zero, stored[1].CreatedAt.Offset);
+        Assert.True(await context.PostBindReminders.AnyAsync(reminder => reminder.PostBindTaskId == rationale.Id));
+
+        context.PostBindReminders.Add(new PostBindReminder(documentation.Id, 14, createdAt));
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+        var postgres = Assert.IsType<PostgresException>(failure.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, postgres.SqlState);
+        Assert.Equal("IX_PostBindReminders_PostBindTaskId_ReminderDay", postgres.ConstraintName);
+    }
+
+    [Fact]
+    public async Task DatabaseRejectsAnUnsupportedReminderDay()
+    {
+        await using var context = database.CreateContext();
+        var policy = await CreatePolicyWithTasksAsync(context);
+        var taskId = await context.PostBindTasks.Where(task => task.PolicyId == policy.Id)
+            .Select(task => task.Id).FirstAsync();
+        var createdAt = policy.IssuedAt.AddDays(15);
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "PostBindReminders" ("PostBindTaskId", "ReminderDay", "CreatedAt")
+            VALUES ({taskId}, {15}, {createdAt})
+            """));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, failure.SqlState);
+        Assert.Equal("CK_PostBindReminders_ReminderDay", failure.ConstraintName);
+    }
+
     private static async Task<Policy> CreatePolicyWithTasksAsync(UnderwritingDbContext context)
     {
         var issuedAt = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
