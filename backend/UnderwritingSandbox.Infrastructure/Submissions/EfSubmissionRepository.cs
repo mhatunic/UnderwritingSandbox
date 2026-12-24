@@ -1,11 +1,13 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using UnderwritingSandbox.Application.Events;
+using UnderwritingSandbox.Application.Pagination;
 using UnderwritingSandbox.Application.Submissions;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Insureds;
 using UnderwritingSandbox.Domain.Submissions;
 using UnderwritingSandbox.Infrastructure.Messaging;
+using UnderwritingSandbox.Infrastructure.Pagination;
 using UnderwritingSandbox.Infrastructure.Persistence;
 
 namespace UnderwritingSandbox.Infrastructure.Submissions;
@@ -78,12 +80,15 @@ public sealed class EfSubmissionRepository : ISubmissionRepository
         return submission;
     }
 
-    public async Task<IReadOnlyList<Submission>> GetAllAsync()
-    {
-        return await ReadSubmissions()
-            .OrderBy(s => s.Id)
-            .ToListAsync();
-    }
+    public async Task<IReadOnlyList<Submission>> GetAllAsync(CancellationToken cancellationToken) =>
+        await ReadSubmissions().OrderBy(s => s.Id).ToListAsync(cancellationToken);
+
+    public Task<PageResult<SubmissionListItem>> GetPageAsync(PageRequest page, CancellationToken cancellationToken) =>
+        _context.Submissions.AsNoTracking()
+            .OrderBy(submission => submission.Id)
+            .Select(submission => new SubmissionListItem(submission.Id, submission.Insured.Name,
+                submission.Broker.Name, submission.ClassOfBusiness, submission.Status, submission.InceptionDate))
+            .ReadPageAsync(page, cancellationToken);
 
     public Task<Submission?> FindAsync(int id) =>
         ReadSubmissions().SingleOrDefaultAsync(s => s.Id == id);

@@ -1,3 +1,5 @@
+using UnderwritingSandbox.Application.Pagination;
+
 namespace UnderwritingSandbox.Application.Policies;
 
 public sealed record IssuedPolicy(
@@ -19,4 +21,6 @@ public sealed record IssuedPolicyTask(int Id, string Type, DateTimeOffset DueAt,
 public interface IIssuedPolicyQuery
 {
     Task<IReadOnlyList<IssuedPolicy>> GetAsync(CancellationToken cancellationToken);
+
+    Task<PageResult<IssuedPolicy>> GetPageAsync(PageRequest page, CancellationToken cancellationToken);
 }

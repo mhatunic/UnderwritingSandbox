@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using UnderwritingSandbox.Application.Pagination;
 using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 using UnderwritingSandbox.Domain.PostBind;
 using UnderwritingSandbox.Domain.Quotes;
+using UnderwritingSandbox.Infrastructure.Pagination;
 using UnderwritingSandbox.Infrastructure.Persistence;
 using UnderwritingSandbox.Infrastructure.PostBind;
 
@@ -34,16 +36,19 @@ public sealed class EfPolicyFileStore(UnderwritingDbContext context, TimeProvide
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken)
-    {
-        var now = timeProvider.GetUtcNow();
-        return await context.PostBindTasks.AsNoTracking()
+    public async Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken) =>
+        await ReadOverdueTasks(timeProvider.GetUtcNow()).ToListAsync(cancellationToken);
+
+    public Task<PageResult<OverduePostBindTask>> GetOverdueTasksPageAsync(PageRequest page,
+        CancellationToken cancellationToken) =>
+        ReadOverdueTasks(timeProvider.GetUtcNow()).ReadPageAsync(page, cancellationToken);
+
+    private IQueryable<OverduePostBindTask> ReadOverdueTasks(DateTimeOffset now) =>
+        context.PostBindTasks.AsNoTracking()
             .Where(task => task.CompletedAt == null && task.DueAt < now)
             .OrderBy(task => task.DueAt)
             .ThenBy(task => task.Id)
-            .Select(task => new OverduePostBindTask(task.Id, task.PolicyId, task.Type.ToString(), task.DueAt))
-            .ToListAsync(cancellationToken);
-    }
+            .Select(task => new OverduePostBindTask(task.Id, task.PolicyId, task.Type.ToString(), task.DueAt));
 
     public Task<TaskCompletionOutcome> CompleteRationaleAsync(int policyId, int taskId, string rationale,
         CancellationToken cancellationToken) =>

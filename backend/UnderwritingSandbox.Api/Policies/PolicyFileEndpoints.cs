@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
+using UnderwritingSandbox.Api.Pagination;
 using UnderwritingSandbox.Application.Policies;
 using UnderwritingSandbox.Domain.Binds;
 
@@ -13,8 +14,11 @@ internal static class PolicyFileEndpoints
 
     public static void MapPolicyFileEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/policies/post-bind-tasks/overdue", async (IPolicyFileStore store, CancellationToken cancellationToken) =>
-            Results.Ok(await store.GetOverdueTasksAsync(cancellationToken)));
+        app.MapGet("/api/policies/post-bind-tasks/overdue", (int? page, int? pageSize, IPolicyFileStore store,
+            CancellationToken cancellationToken) =>
+            ListPagination.GetAsync(page, pageSize,
+                () => store.GetOverdueTasksAsync(cancellationToken),
+                request => store.GetOverdueTasksPageAsync(request, cancellationToken)));
 
         var policies = app.MapGroup("/api/policies/{policyId:int:min(1)}");
         policies.MapGet("/file", GetFileAsync);

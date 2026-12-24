@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -193,6 +194,67 @@ public sealed class PolicyFileApiTests(PostgreSqlFixture database) : IClassFixtu
         var completedTask = Assert.Single((await GetFileAsync(overduePolicyId)).PostBindTasks, task => task.Id == rationale.TaskId);
         Assert.Equal("Completed", completedTask.Status);
         Assert.False(completedTask.IsOverdue);
+    }
+
+    [Fact]
+    public async Task ListEndpointsPageByParentAndPreserveTheirExistingOrder()
+    {
+        var now = new DateTimeOffset(2027, 1, 12, 10, 0, 0, TimeSpan.Zero);
+        await using var api = new PolicyApiFactory(database.ConnectionString, new FixedClock(now));
+        using var client = api.CreateClient();
+        for (var index = 0; index < 3; index++)
+            await CreatePolicyAsync(issuedAt: now.AddDays(-23));
+
+        foreach (var path in new[] { "/submissions", "/api/policies", "/api/policies/post-bind-tasks/overdue" })
+        {
+            var legacy = await client.GetFromJsonAsync<JsonElement>(path);
+            Assert.Equal(JsonValueKind.Array, legacy.ValueKind);
+            var id = path switch
+            {
+                "/api/policies" => "policyId",
+                "/api/policies/post-bind-tasks/overdue" => "taskId",
+                _ => "id"
+            };
+            var legacyIds = ReadIds(legacy, id);
+            var first = await client.GetFromJsonAsync<JsonElement>(path + "?pageSize=1");
+            var second = await client.GetFromJsonAsync<JsonElement>(path + "?page=2&pageSize=1");
+            Assert.Equal(legacyIds.Length, first.GetProperty("totalCount").GetInt32());
+            Assert.Equal(1, first.GetProperty("page").GetInt32());
+            Assert.Equal(1, first.GetProperty("pageSize").GetInt32());
+            Assert.Equal(legacyIds[0], Assert.Single(ReadIds(first.GetProperty("items"), id)));
+            Assert.Equal(legacyIds[1], Assert.Single(ReadIds(second.GetProperty("items"), id)));
+
+            var last = await client.GetFromJsonAsync<JsonElement>(path + $"?page={legacyIds.Length}&pageSize=1");
+            Assert.Equal(legacyIds[^1], Assert.Single(ReadIds(last.GetProperty("items"), id)));
+
+            var beyond = await client.GetFromJsonAsync<JsonElement>(path + "?page=2147483647&pageSize=100");
+            Assert.Empty(beyond.GetProperty("items").EnumerateArray());
+            Assert.Equal(legacyIds.Length, beyond.GetProperty("totalCount").GetInt32());
+
+            var defaults = await client.GetFromJsonAsync<JsonElement>(path + "?page=1");
+            Assert.Equal(20, defaults.GetProperty("pageSize").GetInt32());
+            using var invalid = await client.GetAsync(path + "?page=0&pageSize=101");
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            var problem = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(problem.GetProperty("errors").TryGetProperty("page", out _));
+            Assert.True(problem.GetProperty("errors").TryGetProperty("pageSize", out _));
+
+            var item = first.GetProperty("items")[0];
+            if (path == "/submissions")
+            {
+                Assert.Equal("Policy file API broker", item.GetProperty("broker").GetString());
+                Assert.False(item.TryGetProperty("riskLocations", out _));
+                Assert.False(item.TryGetProperty("additionalParties", out _));
+            }
+            else if (path == "/api/policies")
+            {
+                Assert.Equal(legacy[0].GetProperty("postBindTasks").GetRawText(),
+                    item.GetProperty("postBindTasks").GetRawText());
+            }
+        }
+
+        static int[] ReadIds(JsonElement items, string property) =>
+            items.EnumerateArray().Select(item => item.GetProperty(property).GetInt32()).ToArray();
     }
 
     [Fact]

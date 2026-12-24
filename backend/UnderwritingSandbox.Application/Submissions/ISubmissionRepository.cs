@@ -1,3 +1,4 @@
+using UnderwritingSandbox.Application.Pagination;
 using UnderwritingSandbox.Domain.Brokers;
 using UnderwritingSandbox.Domain.Submissions;
 
@@ -25,7 +26,9 @@ public interface ISubmissionRepository
         IReadOnlyList<string> additionalPartyNames,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Submission>> GetAllAsync();
+    Task<IReadOnlyList<Submission>> GetAllAsync(CancellationToken cancellationToken);
+
+    Task<PageResult<SubmissionListItem>> GetPageAsync(PageRequest page, CancellationToken cancellationToken);
 
     Task<Submission?> FindAsync(int id);
 
