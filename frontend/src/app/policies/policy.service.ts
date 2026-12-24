@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { PageResult } from '../pagination/page-result';
+
 export interface PolicyTaskReference {
   id: number;
   type: 'UploadDocumentation' | 'UnderwritingRationale';
@@ -66,16 +68,16 @@ export interface IssuedPolicy {
 export class PolicyService {
   private readonly http = inject(HttpClient);
 
-  getIssued(): Observable<IssuedPolicy[]> {
-    return this.http.get<IssuedPolicy[]>('/api/policies');
+  getIssued(page: number): Observable<PageResult<IssuedPolicy>> {
+    return this.http.get<PageResult<IssuedPolicy>>('/api/policies', { params: { page } });
   }
 
   getFile(policyId: number): Observable<PolicyFileDetails> {
     return this.http.get<PolicyFileDetails>(`/api/policies/${policyId}/file`);
   }
 
-  getOverdueTasks(): Observable<OverduePostBindTask[]> {
-    return this.http.get<OverduePostBindTask[]>('/api/policies/post-bind-tasks/overdue');
+  getOverdueTasks(page: number): Observable<PageResult<OverduePostBindTask>> {
+    return this.http.get<PageResult<OverduePostBindTask>>('/api/policies/post-bind-tasks/overdue', { params: { page } });
   }
 
   completeRationale(policyId: number, taskId: number, rationale: string): Observable<void> {

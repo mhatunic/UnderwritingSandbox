@@ -1,3 +1,4 @@
+using UnderwritingSandbox.Application.Pagination;
 using UnderwritingSandbox.Domain.Binds;
 
 namespace UnderwritingSandbox.Application.Policies;
@@ -7,6 +8,8 @@ public interface IPolicyFileStore
     Task<PolicyFileDetails?> GetAsync(int policyId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<OverduePostBindTask>> GetOverdueTasksAsync(CancellationToken cancellationToken);
+
+    Task<PageResult<OverduePostBindTask>> GetOverdueTasksPageAsync(PageRequest page, CancellationToken cancellationToken);
 
     Task<TaskCompletionOutcome> CompleteRationaleAsync(int policyId, int taskId, string rationale,
         CancellationToken cancellationToken);

@@ -1,0 +1,7 @@
+<nav aria-label="Paginacija">
+  <button type="button" [disabled]="loading() || result().page <= 1"
+    (click)="pageChange.emit(result().page - 1)">Prethodna</button>
+  <span role="status">Stranica {{ result().page }} od {{ lastPage() }}</span>
+  <button type="button" [disabled]="loading() || result().page >= lastPage()"
+    (click)="pageChange.emit(result().page + 1)">Sljedeća</button>
+</nav>

@@ -1,3 +1,4 @@
+using UnderwritingSandbox.Api.Pagination;
 using UnderwritingSandbox.Application.Controls;
 using UnderwritingSandbox.Application.Quotes;
 using UnderwritingSandbox.Application.Submissions;
@@ -10,11 +11,15 @@ internal static class SubmissionEndpoints
 {
     public static void MapSubmissionEndpoints(this IEndpointRouteBuilder app, string brokerCheckRegion)
     {
-        app.MapGet("/submissions", async (ISubmissionRepository store) =>
-        {
-            var submissions = await store.GetAllAsync();
-            return Results.Ok(submissions.Select(SubmissionResponse.From));
-        });
+        app.MapGet("/submissions", (int? page, int? pageSize, ISubmissionRepository store,
+            CancellationToken cancellationToken) =>
+            ListPagination.GetAsync(page, pageSize,
+                async () =>
+                {
+                    var submissions = await store.GetAllAsync(cancellationToken);
+                    return submissions.Select(SubmissionResponse.From).ToArray();
+                },
+                request => store.GetPageAsync(request, cancellationToken)));
 
         app.MapGet("/submissions/{id:int}", async Task<IResult> (int id, ISubmissionRepository store) =>
         {

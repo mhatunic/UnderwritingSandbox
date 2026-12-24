@@ -12,15 +12,18 @@ export interface UpdateRiskLocationsRequest {
   riskLocations: (RiskLocationInput & { id: number | null })[];
 }
 
-export interface Submission {
+export interface SubmissionListItem {
   id: number;
   insuredName: string;
   broker: string;
   classOfBusiness: string;
+  status: string;
+  inceptionDate: string;
+}
+
+export interface Submission extends SubmissionListItem {
   proposedInsurerLegalEntityCode: string | null;
   limit: number;
-  inceptionDate: string;
-  status: string;
   version: number;
   riskLocations: RiskLocation[];
   additionalParties?: { id: number; name: string }[];

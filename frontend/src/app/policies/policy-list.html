@@ -1,10 +1,10 @@
-@let result = state();
+@let result = list.state();
 <section aria-labelledby="policy-list-title">
   <header class="policy-list-header">
     <h2 id="policy-list-title">Izdane police</h2>
     <div class="policy-list-actions">
       <a class="policy-details-link" routerLink="/policies/overdue">Zakašnjeli zadaci</a>
-      <button type="button" (click)="refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+      <button type="button" (click)="list.refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
     </div>
   </header>
 
@@ -12,7 +12,7 @@
     <p role="status">Učitavam police…</p>
   } @else if (result.kind === 'error') {
     <p class="error-message" role="alert">Nije moguće učitati police. Pokušaj osvježiti listu.</p>
-  } @else if (result.policies.length === 0) {
+  } @else if (result.data.items.length === 0) {
     <p role="status">Trenutno nema izdanih polica.</p>
   } @else {
     <div class="table-container">
@@ -29,7 +29,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (policy of result.policies; track policy.policyId) {
+          @for (policy of result.data.items; track policy.policyId) {
             <tr class="policy-row" (click)="openDetails(policy.policyId)">
               <td>
                 <strong>#{{ policy.policyId }}</strong>
@@ -70,5 +70,10 @@
         </tbody>
       </table>
     </div>
+  }
+
+  @if (list.lastResult(); as pageResult) {
+    <app-page-navigation [result]="pageResult" [loading]="result.kind === 'loading'"
+      (pageChange)="list.goTo($event)" />
   }
 </section>

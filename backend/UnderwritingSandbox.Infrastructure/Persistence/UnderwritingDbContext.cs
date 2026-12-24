@@ -135,6 +135,8 @@ public sealed class UnderwritingDbContext : DbContext
             entity.HasOne<Policy>().WithMany().HasForeignKey(task => task.PolicyId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(task => new { task.PolicyId, task.Type }).IsUnique();
+            entity.HasIndex(task => new { task.DueAt, task.Id })
+                .HasFilter("\"CompletedAt\" IS NULL");
         });
 
         modelBuilder.Entity<PostBindReminder>(entity =>
