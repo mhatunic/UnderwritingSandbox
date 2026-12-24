@@ -6,13 +6,14 @@
   @if (createdSubmissionVisible()) {
     <p class="success-message">Submission #{{ createdId }} je kreiran.</p>
   }
-  @let currentSubmissionState = submissionState();
+  @let result = list.state();
 
-  @if (currentSubmissionState.kind === 'loading') {
+  @if (result.kind === 'loading') {
     <p>Učitavam submissione…</p>
-  } @else if (currentSubmissionState.kind === 'error') {
-    <p class="error-message">Nije moguće učitati submissione.</p>
-  } @else if (currentSubmissionState.submissions.length === 0) {
+  } @else if (result.kind === 'error') {
+    <p class="error-message" role="alert">Nije moguće učitati submissione.</p>
+    <button type="button" (click)="list.refresh()">Pokušaj ponovo</button>
+  } @else if (result.data.items.length === 0) {
     <p>Trenutno nema submissiona.</p>
   } @else {
     <div class="table-container">
@@ -29,7 +30,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (submission of currentSubmissionState.submissions; track submission.id) {
+          @for (submission of result.data.items; track submission.id) {
             <tr class="submission-row" [class.created-row]="submission.id === createdId"
               (click)="openDetails(submission.id)">
               <td>{{ submission.id }}</td>
@@ -49,5 +50,10 @@
         </tbody>
       </table>
     </div>
+  }
+
+  @if (list.lastResult(); as pageResult) {
+    <app-page-navigation [result]="pageResult" [loading]="result.kind === 'loading'"
+      (pageChange)="list.goTo($event)" />
   }
 </section>

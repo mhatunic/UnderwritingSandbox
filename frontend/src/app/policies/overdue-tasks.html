@@ -1,17 +1,17 @@
 <a class="overdue-back" routerLink="/policies">← Nazad na izdane police</a>
 
-@let result = state();
+@let result = list.state();
 <section aria-labelledby="overdue-tasks-title">
   <header class="overdue-header">
     <h2 id="overdue-tasks-title">Zakašnjeli zadaci</h2>
-    <button type="button" (click)="refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+    <button type="button" (click)="list.refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
   </header>
 
   @if (result.kind === 'loading') {
     <p role="status">Učitavam zakašnjele zadatke…</p>
   } @else if (result.kind === 'error') {
     <p class="error-message" role="alert">Nije moguće učitati zakašnjele zadatke. Pokušaj osvježiti listu.</p>
-  } @else if (result.tasks.length === 0) {
+  } @else if (result.data.items.length === 0) {
     <p role="status">Trenutno nema zakašnjelih zadataka.</p>
   } @else {
     <div class="table-container">
@@ -25,7 +25,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (task of result.tasks; track task.taskId) {
+          @for (task of result.data.items; track task.taskId) {
             <tr>
               <td>#{{ task.policyId }}</td>
               <td>{{ taskLabels[task.type] }}</td>
@@ -41,5 +41,10 @@
         </tbody>
       </table>
     </div>
+  }
+
+  @if (list.lastResult(); as pageResult) {
+    <app-page-navigation [result]="pageResult" [loading]="result.kind === 'loading'"
+      (pageChange)="list.goTo($event)" />
   }
 </section>

@@ -2,9 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { PageResult } from '../pagination/page-result';
 import { CreateSubmissionRequest } from './create-submission-request';
 import { SanctionsHit, SanctionsReviewState } from './sanctions-hit';
-import { Submission, UpdateRiskLocationsRequest } from './submission';
+import { Submission, SubmissionListItem, UpdateRiskLocationsRequest } from './submission';
 import { SubmissionAuditEntry } from './submission-audit-entry';
 import { ControlStage, SubmissionControls } from './submission-controls';
 
@@ -12,8 +13,8 @@ import { ControlStage, SubmissionControls } from './submission-controls';
 export class SubmissionService {
   private readonly http = inject(HttpClient);
 
-  getAll(): Observable<Submission[]> {
-    return this.http.get<Submission[]>('/submissions');
+  getPage(page: number): Observable<PageResult<SubmissionListItem>> {
+    return this.http.get<PageResult<SubmissionListItem>>('/submissions', { params: { page } });
   }
 
   getById(id: number): Observable<Submission> {
