@@ -191,6 +191,9 @@ namespace UnderwritingSandbox.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DueAt", "Id")
+                        .HasFilter("\"CompletedAt\" IS NULL");
+
                     b.HasIndex("PolicyId", "Type")
                         .IsUnique();
 
