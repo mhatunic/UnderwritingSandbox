@@ -1,41 +1,74 @@
-<section class="bind-request-panel" aria-label="Bind zahtjev">
-  <div class="bind-request-header">
-    <h4>Bind zahtjev za opciju #{{ optionId() }}</h4>
-    <button type="button" (click)="submit()" [disabled]="!canRequest()">
-      {{ submitting() ? 'Šaljem zahtjev…' : 'Zatraži Bind' }}
-    </button>
-  </div>
-
+<section class="bind-request-panel" aria-label="Bind request">
   <div aria-live="polite">
     @if (request(); as current) {
       <p class="bind-request-status">
-        <span>Zahtjev #{{ current.requestId }}</span>
-        <span class="control-badge" [class.bind-request-pending]="current.status === 'Requested'"
-          [class.control-amber]="current.status === 'Checking'" [class.control-passed]="current.status === 'Bound'"
-          [class.control-failed]="current.status === 'Rejected'">{{ labels[current.status] }}</span>
+        <span>Request status</span>
+        <span
+          class="control-badge"
+          [class.bind-request-pending]="current.status === 'Requested'"
+          [class.control-amber]="current.status === 'Checking'"
+          [class.control-passed]="current.status === 'Bound'"
+          [class.control-failed]="current.status === 'Rejected'"
+          >{{ labels[current.status] }}</span
+        >
       </p>
       @if (current.rejectionReasons.length > 0) {
         <ul class="bind-request-reasons">
           @for (reason of current.rejectionReasons; track $index) {
-            <li>{{ reason }}</li>
+            <li>{{ reason | englishMessage }}</li>
           }
         </ul>
       }
     } @else if (loading()) {
-      <p class="bind-request-status">Učitavam status…</p>
+      <p class="bind-request-status">Loading status…</p>
     }
   </div>
 
   @if (blockedReason(); as reason) {
     @if (!request() || request()?.status === 'Rejected') {
-      <p class="error-message">{{ reason }}</p>
+      <p class="error-message">{{ reason | englishMessage }}</p>
     }
   }
 
   @if (error(); as message) {
-    <p class="error-message" role="alert">{{ message }}</p>
+    <p class="error-message" role="alert">{{ message | englishMessage }}</p>
   }
   @if (loadFailed()) {
-    <button type="button" class="bind-request-reload" (click)="reload()">Osvježi status</button>
+    <button type="button" class="bind-request-reload" (click)="reload()">Refresh status</button>
+  }
+  @if (request(); as submission) {
+    <p>
+      <small>Requested {{ submission.requestedAt | sarajevoDate: true }}</small>
+    </p>
+    @if (submission.completedAt; as end) {
+      <p>
+        <small>Completed {{ end | sarajevoDate: true }}</small>
+      </p>
+    }
+  }
+  @if (policyId(); as policy) {
+    <a class="btn" [routerLink]="['/policies', policy]">Open policy #{{ policy }} →</a>
+  } @else if (request()?.status === 'Bound') {
+    <p class="success-message">Policy issued.</p>
+    <a class="btn" routerLink="/policies">View policies</a>
+  } @else if (request()?.status === 'Requested' || request()?.status === 'Checking') {
+    <p class="info">
+      {{
+        request()?.status === 'Requested'
+          ? 'Request received. Awaiting Bind checks.'
+          : 'Checks in progress. Status updates automatically.'
+      }}
+    </p>
+  }
+  @if (!request() && !submitting() && !loading() && !loadFailed() && !blockedReason()) {
+    <p class="success-message">Ready to bind this option.</p>
+  }
+  @if (request()?.status === 'Rejected') {
+    <ui-feedback tone="error-message">Policy not issued. Review rejection reasons before retrying.</ui-feedback>
+  }
+  @if (!request() || request()?.status === 'Rejected') {
+    <button type="button" class="primary" (click)="submit()" [disabled]="!canRequest()">
+      {{ submitting() ? 'Sending request…' : 'Request Bind' }}
+    </button>
   }
 </section>

@@ -1,4 +1,5 @@
-import { DatePipe } from '@angular/common';
+import { SarajevoDate } from '../sarajevo-date';
+import { DataTable, Feedback, PageHeader } from '../ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -8,9 +9,8 @@ import { policyTaskLabels, PolicyService } from './policy.service';
 
 @Component({
   selector: 'app-overdue-tasks',
-  imports: [DatePipe, RouterLink, PageNavigation],
+  imports: [DataTable, Feedback, PageHeader, SarajevoDate, RouterLink, PageNavigation],
   templateUrl: './overdue-tasks.html',
-  styleUrls: ['../app.css', './overdue-tasks.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OverdueTasksPage {

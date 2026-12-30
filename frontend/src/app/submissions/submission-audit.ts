@@ -1,4 +1,7 @@
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { SarajevoDate } from '../sarajevo-date';
+import { Feedback, Status, ControlTable } from '../ui';
+import { RouterLink } from '@angular/router';
+import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
@@ -13,9 +16,8 @@ type AuditState =
 
 @Component({
   selector: 'app-submission-audit',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet],
+  imports: [SarajevoDate, RouterLink, Feedback, Status, ControlTable, CurrencyPipe],
   templateUrl: './submission-audit.html',
-  styleUrls: ['../app.css', './submission-audit.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubmissionAudit {
@@ -23,7 +25,7 @@ export class SubmissionAudit {
   private readonly refreshRequested = new Subject<void>();
   readonly submissionId = input.required<number>();
 
-  protected readonly state = toSignal(combineLatest([
+  readonly state = toSignal(combineLatest([
     toObservable(this.submissionId),
     this.refreshRequested.pipe(startWith(undefined)),
   ]).pipe(
@@ -35,10 +37,10 @@ export class SubmissionAudit {
   ), { initialValue: { kind: 'loading' } as AuditState });
 
   protected readonly eventLabels = new Map([
-    ['SubmissionCreated', 'Submission kreiran'],
-    ['QuoteIssued', 'Ponuda kreirana'],
-    ['ControlsEvaluated', 'Kontrole izvršene'],
-    ['PolicyBound', 'Polisa izdata'],
+    ['SubmissionCreated', 'Submission created'],
+    ['QuoteIssued', 'Quote created'],
+    ['ControlsEvaluated', 'Controls evaluated'],
+    ['PolicyBound', 'Policy issued'],
   ]);
 
   protected refresh(): void {

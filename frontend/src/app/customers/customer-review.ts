@@ -1,3 +1,4 @@
+import { DataTable, Feedback, PageHeader } from '../ui';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -10,9 +11,9 @@ type CustomerReviewState =
   | { kind: 'error' };
 
 @Component({
+  imports: [DataTable, Feedback, PageHeader],
   selector: 'app-customer-review',
   templateUrl: './customer-review.html',
-  styleUrl: '../app.css',
 })
 export class CustomerReviewPage implements OnInit {
   private readonly service = inject(CustomerReviewService);
@@ -55,11 +56,11 @@ export class CustomerReviewPage implements OnInit {
             },
           };
         });
-        this.verificationMessage.set({ kind: 'success', text: `Klijent ${customer.name} (#${customer.id}) je potvrđen.` });
+        this.verificationMessage.set({ kind: 'success', text: `Customer ${customer.name} (#${customer.id}) verified.` });
       },
       error: () => this.verificationMessage.set({
         kind: 'error',
-        text: `Potvrda klijenta #${customer.id} nije uspjela. Osvježi listu ili pokušaj ponovo.`,
+        text: `Verification for customer #${customer.id} failed. Refresh the list or retry.`,
       }),
     });
   }

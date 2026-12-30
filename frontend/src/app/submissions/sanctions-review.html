@@ -1,28 +1,30 @@
-<h3 class="sanctions-heading">Sanctions podudaranja</h3>
+<h3 class="sanctions-heading">Sanctions matches</h3>
 
 @if (review().hits.length === 0) {
-  <p>Nema podudaranja sa sanctions listom.</p>
+  <ui-feedback tone="empty">No sanctions matches.</ui-feedback>
 } @else {
   <ul class="sanctions-hits">
     @for (hit of review().hits; track hit.partyKind + ':' + hit.partyId + ':' + hit.entryId) {
       <li>
         <dl class="sanctions-hit">
           <div>
-            <dt>{{ hit.partyKind === 'Insured' ? 'Insured' : 'Dodatna strana #' + hit.partyId }}</dt>
+            <dt>{{ hit.partyKind === 'Insured' ? 'Insured' : 'Additional party #' + hit.partyId }}</dt>
             <dd>{{ hit.partyName }}</dd>
           </div>
           <div>
-            <dt>Stavka liste · {{ hit.entryId }}</dt>
+            <dt>List item · {{ hit.entryId }}</dt>
             <dd>{{ hit.entryName }}</dd>
           </div>
           <div>
-            <dt>Odluka</dt>
+            <dt>Decision</dt>
             <dd>
               @if (hit.reviewedAt) {
                 <span class="control-badge control-passed">False positive</span>
                 <p>{{ hit.reviewReason }}</p>
               } @else {
-                <button type="button" [disabled]="saving()" (click)="openReview(hit)">Označi false positive</button>
+                <button type="button" [disabled]="saving()" (click)="openReview(hit)">
+                  Mark false positive
+                </button>
               }
             </dd>
           </div>
@@ -34,38 +36,48 @@
 
 @if (activeHit(); as hit) {
   <form class="sanctions-form" (submit)="$event.preventDefault(); resolve()">
-    <label for="sanctions-reason">Razlog za {{ hit.partyName }} · {{ hit.entryId }}</label>
+    <label for="sanctions-reason">Review reason for {{ hit.partyName }} · {{ hit.entryId }}</label>
     <div class="sanctions-field">
-      <input id="sanctions-reason" [formControl]="reason" [maxlength]="maxReasonLength"
-        aria-required="true" aria-describedby="sanctions-reason-message"
-        [attr.aria-invalid]="reason.touched && reason.invalid" />
+      <input
+        id="sanctions-reason"
+        [formControl]="reason"
+        [maxlength]="maxReasonLength"
+        aria-required="true"
+        aria-describedby="sanctions-reason-message"
+        [attr.aria-invalid]="reason.touched && reason.invalid"
+      />
       <p id="sanctions-reason-message" class="error-message" aria-live="polite">
-        @if (reason.touched && reason.invalid) { Unesi razlog za odluku. }
-        @else if (error()) { {{ error() }} }
+        @if (reason.touched && reason.invalid) {
+          Enter a reason for the decision.
+        } @else if (error()) {
+          {{ error() }}
+        }
       </p>
     </div>
     <div class="sanctions-actions">
-      <button type="submit" [disabled]="saving()">{{ saving() ? 'Čuvam…' : 'Sačuvaj odluku' }}</button>
-      <button class="sanctions-secondary" type="button" [disabled]="saving()" (click)="activeHit.set(null)">Odustani</button>
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save decision' }}</button>
+      <button class="sanctions-secondary" type="button" [disabled]="saving()" (click)="activeHit.set(null)">
+        Cancel
+      </button>
     </div>
   </form>
 }
 
 <div class="sanctions-attestation">
-  <h3 class="sanctions-heading">Potvrda sanctions pregleda</h3>
+  <h3 class="sanctions-heading">Sanctions review confirmation</h3>
   @if (review().attestedAt; as attestedAt) {
-    <p class="sanctions-attestation-status">
-      <span class="control-badge control-passed">Potvrđeno</span>
-      <time [attr.datetime]="attestedAt">{{ attestedAt | date:'medium' }}</time>
+    <p class="sanctions-attestation-status status-row">
+      <span class="control-badge control-passed">Confirmed</span>
+      <time [attr.datetime]="attestedAt">{{ attestedAt | sarajevoDate: true }}</time>
     </p>
   } @else if (hasOpenHits()) {
-    <p>Razriješi sva sanctions podudaranja prije potvrde.</p>
+    <p>Resolve all sanctions matches before confirming.</p>
   } @else {
     <button type="button" [disabled]="saving()" (click)="attest()">
-      {{ saving() ? 'Čuvam…' : 'Potvrdi sanctions pregled' }}
+      {{ saving() ? 'Saving…' : 'Confirm sanctions review' }}
     </button>
   }
   @if (attestationError(); as message) {
-    <p class="error-message" role="alert">{{ message }}</p>
+    <p class="error-message" role="alert">{{ message | englishMessage }}</p>
   }
 </div>

@@ -1,4 +1,6 @@
-import { DecimalPipe } from '@angular/common';
+import { Feedback } from '../ui';
+import { EnglishMessage } from '../english-message';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,9 +17,8 @@ type AuthorityState =
 
 @Component({
   selector: 'app-quote-authority',
-  imports: [DecimalPipe, RouterLink],
+  imports: [Feedback, EnglishMessage, CurrencyPipe, RouterLink],
   templateUrl: './quote-authority.html',
-  styleUrls: ['../app.css', './quote-authority.css'],
 })
 export class QuoteAuthority implements OnInit {
   private readonly submissions = inject(SubmissionService);
@@ -30,7 +31,8 @@ export class QuoteAuthority implements OnInit {
   readonly optionLimit = input.required<number>();
   readonly statusRefreshed = output<void>();
 
-  protected readonly state = signal<AuthorityState>({ kind: 'loading' });
+  private readonly authorityState = signal<AuthorityState>({ kind: 'loading' });
+  readonly state = this.authorityState.asReadonly();
   protected readonly referring = signal(false);
   protected readonly actionError = signal<string | null>(null);
 
@@ -57,7 +59,7 @@ export class QuoteAuthority implements OnInit {
   }
 
   private reload(): void {
-    this.state.set({ kind: 'loading' });
+    this.authorityState.set({ kind: 'loading' });
     this.actionError.set(null);
 
     const option = this.optionKey();
@@ -68,13 +70,13 @@ export class QuoteAuthority implements OnInit {
       next: ({ controls, response }) => {
         const check = controls.checks.find(item => item.code === 'UNDERWRITING_AUTHORITY');
         if (!check) {
-          this.state.set({ kind: 'error' });
+          this.authorityState.set({ kind: 'error' });
           return;
         }
 
-        this.state.set({ kind: 'ready', check, referral: response.referral });
+        this.authorityState.set({ kind: 'ready', check, referral: response.referral });
       },
-      error: () => this.state.set({ kind: 'error' }),
+      error: () => this.authorityState.set({ kind: 'error' }),
     });
   }
 
@@ -90,7 +92,7 @@ export class QuoteAuthority implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.referring.set(false);
         this.actionError.set(error.error?.message ??
-          'Snimanje nije potvrđeno. Osvježi provjeru i pokušaj ponovo.');
+          'Save unconfirmed. Refresh the check and try again.');
       },
     });
   }

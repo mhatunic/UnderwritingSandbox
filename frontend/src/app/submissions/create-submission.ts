@@ -1,3 +1,5 @@
+import { Feedback, PageHeader } from '../ui';
+import { EnglishMessage } from '../english-message';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, map, Observable, of, startWith, switchMap } from 'rxjs';
@@ -42,9 +44,8 @@ type LegalEntityState =
   | { kind: 'error' };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [Feedback, EnglishMessage, PageHeader, ReactiveFormsModule, RouterLink],
   selector: 'app-create-submission',
-  styleUrls: ['../app.css', './create-submission.css'],
   templateUrl: './create-submission.html',
 })
 export class CreateSubmissionPage implements OnInit {
@@ -127,10 +128,10 @@ export class CreateSubmissionPage implements OnInit {
           kind: 'error',
           message:
             error.status === 409
-              ? 'Pronađeno je više klijenata s tim imenom. Zapise treba pregledati prije nastavka.'
+              ? 'Multiple customers have this name. Review their records to continue.'
               : error.status === 400
-              ? 'Backend je odbio submission podatke. Provjeri označena polja.'
-              : 'Submission nije moguće kreirati. Provjeri vezu s API-jem i pokušaj ponovo.',
+              ? 'Submission rejected. Check the highlighted fields.'
+              : 'Could not create submission. Check the API connection and try again.',
         });
       },
     });

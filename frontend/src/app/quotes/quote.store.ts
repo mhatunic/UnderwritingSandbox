@@ -129,7 +129,7 @@ export class QuoteStore {
           );
           const message = validationErrors.join(' ') || (typeof error.error?.message === 'string'
             ? error.error.message
-            : 'Spremanje opcije nije potvrđeno. Osvježi listu prije ponovnog pokušaja.');
+            : 'Option save unconfirmed. Refresh the list before retrying.');
           this.optionErrors.update(current => new Map(current).set(quote.id, message));
           if (error.status === 0 || error.status >= 500) this.refresh(quote.submissionId);
         },

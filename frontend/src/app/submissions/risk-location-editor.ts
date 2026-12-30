@@ -1,3 +1,5 @@
+import { Feedback } from '../ui';
+import { EnglishMessage } from '../english-message';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,9 +16,8 @@ type SaveState =
 
 @Component({
   selector: 'app-risk-location-editor',
-  imports: [ReactiveFormsModule],
+  imports: [Feedback, EnglishMessage, ReactiveFormsModule],
   templateUrl: './risk-location-editor.html',
-  styleUrls: ['../app.css', './risk-location-editor.css'],
 })
 export class RiskLocationEditor implements OnInit {
   readonly submission = input.required<Submission>();
@@ -72,8 +73,8 @@ export class RiskLocationEditor implements OnInit {
         this.saveState.set({
           kind: 'error',
           message: error.status === 400
-            ? 'Provjeri nazive i kodove država u listi lokacija.'
-            : 'Lokacije nije moguće sačuvati. Pokušaj ponovo.',
+            ? 'Check location names and country codes.'
+            : 'Could not save locations. Try again.',
         });
       },
     });

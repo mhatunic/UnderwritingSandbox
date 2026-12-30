@@ -1,4 +1,7 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { ControlName } from '../control-name';
+import { Feedback, DecisionPanel, Workflow, Status, Breadcrumb, ControlTable } from '../ui';
+import { EnglishMessage } from '../english-message';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -29,9 +32,8 @@ type DetailState =
 
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, NgTemplateOutlet, RiskLocationEditor, SanctionsReview, CreateQuote, SubmissionAudit],
+  imports: [ControlName, Feedback, EnglishMessage, DecisionPanel, Workflow, Status, Breadcrumb, ControlTable, RouterLink, CurrencyPipe, RiskLocationEditor, SanctionsReview, CreateQuote, SubmissionAudit],
   templateUrl: './submission-detail.html',
-  styleUrls: ['../app.css', './submission-detail.css'],
 })
 export class SubmissionDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -48,27 +50,22 @@ export class SubmissionDetailPage implements OnInit {
   protected readonly quoteBlockedReason = computed(() => {
     const detail = this.state();
     if (detail.kind !== 'success' || !detail.controls)
-      return 'Quote kontrole nisu dostupne. Osvježi provjere pa pokušaj ponovo.';
+      return 'Quote controls unavailable. Refresh controls and try again.';
     return detail.controls.overallStatus === 'Failed'
-      ? 'Ponuda je blokirana. Prvo riješi kontrole sa statusom Failed.'
+      ? 'Quote blocked. Resolve failed controls first.'
       : null;
   });
+
   protected readonly bindRequest = signal<BindRequest | null>(null);
   protected readonly bindStatus = computed(() => {
-    if (!this.query().has('option')) return 'Odaberi opciju';
+    if (!this.query().has('option')) return 'Select option';
     const request = this.bindRequest();
     if (!request || request.quoteOptionId !== Number(this.query().get('option')))
-      return 'Provjera i zahtjev po opciji';
-    return { Requested: 'Zahtjev zaprimljen', Checking: 'Kontrole u toku', Bound: 'Polisa izdata',
-      Rejected: 'Zahtjev odbijen' }[request.status];
+      return 'Check the selected option';
+    return { Requested: 'Requested', Checking: 'Checking', Bound: 'Policy issued',
+      Rejected: 'Rejected' }[request.status];
   });
   protected readonly editingLocations = signal(false);
-  protected readonly ragLabels: Record<SubmissionControlCheck['status'], string> = {
-    Passed: 'Green',
-    Amber: 'Amber',
-    Failed: 'Red',
-    NotApplicable: 'Not applicable',
-  };
   protected readonly checks = computed(() => {
     const detail = this.state();
     return detail.kind === 'success' ? visibleControlChecks(detail.controls?.checks ?? []) : [];

@@ -1,7 +1,24 @@
-<nav aria-label="Paginacija">
-  <button type="button" [disabled]="loading() || result().page <= 1"
-    (click)="pageChange.emit(result().page - 1)">Prethodna</button>
-  <span role="status">Stranica {{ result().page }} od {{ lastPage() }}</span>
-  <button type="button" [disabled]="loading() || result().page >= lastPage()"
-    (click)="pageChange.emit(result().page + 1)">Sljedeća</button>
+<nav aria-label="Pagination">
+  <button
+    type="button"
+    [disabled]="loading() || result().page <= 1"
+    (click)="pageChange.emit(result().page - 1)"
+  >
+    Previous
+  </button>
+  @let page = result();
+  <span role="status">
+    {{ page.totalCount ? (page.page - 1) * page.pageSize + 1 : 0 }}–{{
+      (page.page - 1) * page.pageSize + page.items.length
+    }}
+    of {{ page.totalCount }}
+    <span class="sr-only">Page {{ page.page }} of {{ lastPage() }}</span>
+  </span>
+  <button
+    type="button"
+    [disabled]="loading() || result().page >= lastPage()"
+    (click)="pageChange.emit(result().page + 1)"
+  >
+    Next
+  </button>
 </nav>

@@ -1,79 +1,88 @@
 @let result = list.state();
-<section aria-labelledby="policy-list-title">
-  <header class="policy-list-header">
-    <h2 id="policy-list-title">Izdane police</h2>
-    <div class="policy-list-actions">
-      <a class="policy-details-link" routerLink="/policies/overdue">Zakašnjeli zadaci</a>
-      <button type="button" (click)="list.refresh()" [disabled]="result.kind === 'loading'">Osvježi listu</button>
+<section aria-label="Issued policies">
+  <ui-header heading="Issued policies" description="Policy files and post-bind obligations.">
+    <div class="actions">
+      <a class="btn secondary" routerLink="/policies/overdue">Overdue tasks</a>
+      <button class="primary" type="button" (click)="list.refresh()" [disabled]="result.kind === 'loading'">
+        Refresh list
+      </button>
     </div>
-  </header>
-
-  @if (result.kind === 'loading') {
-    <p role="status">Učitavam police…</p>
-  } @else if (result.kind === 'error') {
-    <p class="error-message" role="alert">Nije moguće učitati police. Pokušaj osvježiti listu.</p>
-  } @else if (result.data.items.length === 0) {
-    <p role="status">Trenutno nema izdanih polica.</p>
-  } @else {
-    <div class="table-container">
-      <table aria-labelledby="policy-list-title">
-        <thead>
-          <tr>
-            <th scope="col">Polisa</th>
-            <th scope="col">Osiguranik</th>
-            <th scope="col">Broker</th>
-            <th scope="col">Izdata (UTC)</th>
-            <th scope="col" class="policy-limit">Ugovoreni limit</th>
-            <th scope="col">Post-bind zadaci</th>
-            <th scope="col" class="policy-actions">Akcije</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (policy of result.data.items; track policy.policyId) {
-            <tr class="policy-row" (click)="openDetails(policy.policyId)">
-              <td>
-                <strong>#{{ policy.policyId }}</strong>
-                <small>{{ policy.fileClosedAt ? 'Dosje zatvoren' : 'Dosje otvoren' }}</small>
-              </td>
-              <td>{{ policy.insuredName }}</td>
-              <td>{{ policy.brokerName }}</td>
-              <td><time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | date:'dd.MM.yyyy. HH:mm':'UTC' }}</time></td>
-              <td class="policy-limit">{{ policy.boundLimit | number:'1.2-2' }}</td>
-              <td>
-                @if (policy.postBindTasks.length) {
-                  <ul class="policy-tasks">
-                    @for (task of policy.postBindTasks; track task.id) {
-                      <li>
-                        <strong>{{ taskLabels[task.type] }}</strong>
-                        <span class="policy-task-status"
-                          [class.policy-task-completed]="task.status === 'Completed'">
-                          {{ task.status === 'Completed' ? 'Završen' : 'Otvoren' }}
-                        </span>
-                        <small>Rok:
-                          <time [attr.datetime]="task.dueAt">{{ task.dueAt | date:'dd.MM.yyyy. HH:mm':'UTC' }} UTC</time>
-                        </small>
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <small>Nema zadataka</small>
-                }
-              </td>
-              <td class="policy-actions">
-                <a class="policy-details-link" [routerLink]="['/policies', policy.policyId]"
-                  [attr.aria-label]="'Detalji police #' + policy.policyId" (click)="$event.stopPropagation()">
-                  Detalji <span aria-hidden="true">→</span>
-                </a>
-              </td>
+  </ui-header>
+  <div class="card">
+    @if (result.kind === 'loading') {
+      <ui-feedback>Loading policies…</ui-feedback>
+    } @else if (result.kind === 'error') {
+      <ui-feedback tone="error-message">Unable to load policies. Refresh the list to retry.</ui-feedback>
+    } @else if (result.data.items.length === 0) {
+      <ui-feedback tone="empty">No issued policies.</ui-feedback>
+    } @else {
+      <ui-table label="Policy list">
+        <table aria-label="Issued policies">
+          <thead>
+            <tr>
+              <th scope="col">Policy</th>
+              <th scope="col">Insured</th>
+              <th scope="col">Broker</th>
+              <th scope="col">Issued</th>
+              <th scope="col" class="amount">Bound limit</th>
+              <th scope="col">Post-bind tasks<small>Open</small></th>
+              <th scope="col" class="amount">Actions</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
+          </thead>
+          <tbody>
+            @for (policy of result.data.items; track policy.policyId) {
+              <tr class="policy-row" (click)="openDetails(policy.policyId)">
+                <td>
+                  <div class="status-row">
+                    <strong>#{{ policy.policyId }}</strong>
+                    <ui-status [value]="policy.fileClosedAt ? 'Closed' : 'Open'" />
+                  </div>
+                </td>
+                <td>{{ policy.insuredName }}</td>
+                <td>{{ policy.brokerName }}</td>
+                <td>
+                  <time [attr.datetime]="policy.issuedAt">{{ policy.issuedAt | sarajevoDate }}</time>
+                </td>
+                <td class="amount">{{ policy.boundLimit | currency: 'USD' }}</td>
+                <td>
+                  @let summary = taskSummary(policy.postBindTasks);
+                  @if (summary.open) {
+                    <span
+                      class="task-count"
+                      [class.has-overdue]="summary.overdue > 0"
+                      [attr.title]="summary.overdue ? 'Overdue tasks: ' + summary.overdue : 'Open tasks: ' + summary.open"
+                    >
+                      <ui-icon [name]="summary.overdue ? 'TaskClock' : 'TaskList'" />
+                      {{ summary.open }}
+                      @if (summary.overdue) {
+                        <span class="sr-only">Overdue tasks: {{ summary.overdue }}</span>
+                      }
+                    </span>
+                  }
+                </td>
+                <td class="amount">
+                  <a
+                    class="policy-details-link"
+                    [routerLink]="['/policies', policy.policyId]"
+                    [attr.aria-label]="'Policy details #' + policy.policyId"
+                    (click)="$event.stopPropagation()"
+                  >
+                    Details <span aria-hidden="true">→</span>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </ui-table>
+    }
 
-  @if (list.lastResult(); as pageResult) {
-    <app-page-navigation [result]="pageResult" [loading]="result.kind === 'loading'"
-      (pageChange)="list.goTo($event)" />
-  }
+    @if (list.lastResult(); as pageResult) {
+      <app-page-navigation
+        [result]="pageResult"
+        [loading]="result.kind === 'loading'"
+        (pageChange)="list.goTo($event)"
+      />
+    }
+  </div>
 </section>

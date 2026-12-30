@@ -4,10 +4,12 @@
   <div class="authority-heading">
     <h4>Underwriting authority</h4>
     @if (view.kind === 'ready') {
-      <span class="control-badge"
+      <span
+        class="control-badge"
         [class.control-passed]="view.check.status === 'Passed'"
         [class.control-amber]="view.check.status === 'Amber'"
-        [class.control-failed]="view.check.status === 'Failed'">
+        [class.control-failed]="view.check.status === 'Failed'"
+      >
         {{ view.check.status }}
       </span>
     }
@@ -15,16 +17,22 @@
 
   <div role="status">
     @if (view.kind === 'loading') {
-      <p>Učitavam authority provjeru…</p>
+      <p>Checking authority…</p>
     } @else if (view.kind === 'error') {
-      <p class="error-message">Authority provjera trenutno nije dostupna.</p>
+      <ui-feedback tone="error-message">Authority check unavailable.</ui-feedback>
     } @else {
-      <p>{{ view.check.message }}</p>
+      <p>{{ view.check.message | englishMessage }}</p>
       @if (view.referral; as referral) {
         @if (referral.approvedAt === null) {
-          <p><strong>Referral #{{ referral.id }} · Pending</strong> · Zatraženo {{ referral.requestedLimit | number:'1.2-2' }}</p>
+          <p>
+            <strong>Referral #{{ referral.id }} · Pending</strong> · Requested
+            {{ referral.requestedLimit | currency: 'USD' }}
+          </p>
         } @else {
-          <p><strong>Odobreno do {{ referral.approvedLimit | number:'1.2-2' }}</strong> · {{ referral.approverId }}</p>
+          <p>
+            <strong>Approved up to {{ referral.approvedLimit | currency: 'USD' }}</strong> ·
+            {{ referral.approverId }}
+          </p>
         }
       }
     }
@@ -32,23 +40,23 @@
 
   @if (view.kind === 'ready') {
     @if (canRefer()) {
-      <button type="button" (click)="refer()" [disabled]="referring()">
-        {{ referring() ? 'Šaljem…' : 'Refer' }}
+      <button type="button" class="primary" (click)="refer()" [disabled]="referring()">
+        {{ referring() ? 'Sending…' : 'Refer for approval' }}
       </button>
     }
 
     @if (view.referral && view.referral.approvedAt === null) {
       <div class="referral-actions">
-        <a routerLink="/demo-referrals" target="_blank" rel="noopener">Demo Referrals (novi tab)</a>
-        <button type="button" (click)="refresh()">Osvježi status</button>
+        <a routerLink="/demo-referrals" target="_blank" rel="noopener">Demo Referrals (new tab)</a>
+        <button type="button" (click)="refresh()">Refresh status</button>
       </div>
     }
   }
 
   @if (actionError(); as message) {
-    <p class="error-message" role="alert">{{ message }}</p>
+    <p class="error-message" role="alert">{{ message | englishMessage }}</p>
   }
   @if (view.kind === 'error' || actionError()) {
-    <button type="button" (click)="refresh()" [disabled]="referring()">Osvježi provjeru</button>
+    <button type="button" (click)="refresh()" [disabled]="referring()">Refresh check</button>
   }
 </div>

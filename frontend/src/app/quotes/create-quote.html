@@ -1,231 +1,462 @@
-<div class="quote-panel">
-  @let saveState = state();
-  @let override = overrideState();
-  @let reason = blockedReason();
+@let saveState = state();
+@let override = overrideState();
+@let reason = blockedReason();
 
-  @if (reason) {
-    <p class="error-message" id="quote-blocked-reason">{{ reason }}</p>
-  }
-
-  @if (phase() === 'quotes') {
-  <h4>Kreiraj ponudu</h4>
-  <form [formGroup]="form" (ngSubmit)="submit()">
-    <fieldset [disabled]="!!reason || saveState.kind === 'saving' || override.kind === 'saving'"
-      [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
-      <label class="quote-renewal" for="quote-renewal">
-        <input id="quote-renewal" type="checkbox" formControlName="isRenewal" />
-        Obnova postojeće police (renewal)
-      </label>
-      <div class="quote-fields">
-        @let premiumError = fieldMessage('premium');
-        <div class="quote-field">
-          <label for="quote-premium">Premium</label>
-          <input id="quote-premium" type="number" min="0" step="0.01" formControlName="premium"
-            aria-required="true" aria-describedby="quote-premium-message" [attr.aria-invalid]="!!premiumError" />
-          <small id="quote-premium-message" aria-live="polite">{{ premiumError }}</small>
-        </div>
-
-        @let limitError = fieldMessage('limit');
-        <div class="quote-field">
-          <label for="quote-limit">Limit</label>
-          <input id="quote-limit" type="number" min="0.01" step="0.01" formControlName="limit"
-            aria-required="true" aria-describedby="quote-limit-message" [attr.aria-invalid]="!!limitError" />
-          <small id="quote-limit-message" aria-live="polite">{{ limitError }}</small>
-        </div>
-
-        @let deductibleError = fieldMessage('deductible');
-        <div class="quote-field">
-          <label for="quote-deductible">Deductible</label>
-          <input id="quote-deductible" type="number" min="0" step="0.01" formControlName="deductible"
-            aria-required="true" aria-describedby="quote-deductible-message"
-            [attr.aria-invalid]="!!deductibleError" />
-          <small id="quote-deductible-message" aria-live="polite">{{ deductibleError }}</small>
-        </div>
-
-        @if (form.controls.isRenewal.value) {
-          @let expiringPremiumError = fieldMessage('expiringPremium');
-          <div class="quote-field">
-            <label for="quote-expiring-premium">Expiring premium</label>
-            <input id="quote-expiring-premium" type="number" min="0.01" step="0.01"
-              formControlName="expiringPremium" aria-required="true"
-              aria-describedby="quote-expiring-premium-message" [attr.aria-invalid]="!!expiringPremiumError" />
-            <small id="quote-expiring-premium-message" aria-live="polite">{{ expiringPremiumError }}</small>
-          </div>
-        }
-      </div>
-
-      <button type="submit">{{ saveState.kind === 'saving' ? 'Čuvam…' : 'Create Quote' }}</button>
-    </fieldset>
-
-    @if (saveState.kind === 'error') {
-      <p class="error-message" role="alert">{{ saveState.message }}</p>
+<div
+  [class.work-grid]="phase() === 'quotes' || !store.activeOption()"
+  [class.bind-grid]="phase() === 'bind' && !!store.activeOption()"
+>
+  <div class="stack">
+    @if (reason) {
+      <p class="error-message" id="quote-blocked-reason">{{ reason | englishMessage }}</p>
     }
-  </form>
 
-  }
-
-  @if (phase() === 'quotes' || !store.selected()) {
-    <app-quote-list [submissionId]="submissionId()" (opened)="openQuote($event)" />
-  }
-  @if (restoreError()) {
-    <p class="error-message" role="alert">Prethodno odabrana ponuda nije dostupna. Odaberi ponudu iz liste.</p>
-  }
-
-  @if (saveState.kind === 'idle' && store.selected(); as selection) {
-    @for (selectedQuote of [selection.quote]; track selectedQuote.id) {
-    <div class="quote-confirmation">
-      <p class="quote-confirmation-status" [class.success-message]="selection.created" role="status">
-        Quote #{{ selection.quote.id }}{{ selection.created ? ' je sačuvan.' : '' }}
-      </p>
-      @if (phase() === 'quotes' && selection.quote.options[0]; as option) {
-        <dl class="quote-summary">
-          <div><dt>Prva opcija</dt><dd>#{{ option.id }}</dd></div>
-          <div><dt>Premium</dt><dd>{{ option.premium | number:'1.2-2' }}</dd></div>
-          <div><dt>Limit</dt><dd>{{ option.limit | number:'1.2-2' }}</dd></div>
-          <div><dt>Deductible</dt><dd>{{ option.deductible | number:'1.2-2' }}</dd></div>
-          <div class="quote-summary-price"><dt>Technical price</dt><dd>{{ (selection.quote.technicalPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
-          <div class="quote-summary-price"><dt>Benchmark price</dt><dd>{{ (selection.quote.benchmarkPrice | number:'1.2-2') ?? 'Nedostaje' }}</dd></div>
-          @if (selection.quote.isRenewal) {
-            <div><dt>Expiring premium</dt><dd>{{ selection.quote.expiringPremium | number:'1.2-2' }}</dd></div>
-            <div><dt>Izračunati rate change</dt><dd>{{ selection.quote.rateChangePercent | number:'1.2-2' }}%</dd></div>
-            @if (selection.quote.rateChangeOverridePercent !== null) {
-              <div><dt>Primijenjeni rate change</dt><dd>{{ selection.quote.effectiveRateChangePercent | number:'1.2-2' }}%</dd></div>
-            }
-          }
-        </dl>
-      }
-
-      @if (phase() === 'quotes' && selection.quote.isRenewal && selection.quote.rateChangePercent !== null) {
-        @if (selection.quote.rateChangeOverrideComment; as comment) {
-          <p class="quote-override-comment"><strong>Razlog za override:</strong> {{ comment }}</p>
-        }
-
-        @if (override.kind === 'closed') {
-          <button type="button" (click)="startOverride(selection.quote)">Override rate change</button>
-        } @else {
-          <form class="quote-override-form" [formGroup]="overrideForm" (ngSubmit)="saveOverride()">
-            <fieldset [disabled]="override.kind === 'saving'">
-              <div class="quote-fields">
-                @let percentError = overrideFieldMessage('overridePercent');
-                <div class="quote-field">
-                  <label for="override-percent">Novi rate change (%)</label>
-                  <input id="override-percent" type="number" min="-100" step="0.01" formControlName="overridePercent"
-                    aria-required="true" aria-describedby="override-percent-message" [attr.aria-invalid]="!!percentError" />
-                  <small id="override-percent-message" aria-live="polite">{{ percentError }}</small>
-                </div>
-                @let commentError = overrideFieldMessage('comment');
-                <div class="quote-field">
-                  <label for="override-comment">Razlog za override</label>
-                  <textarea id="override-comment" rows="2" formControlName="comment" [maxlength]="overrideCommentMaxLength"
-                    aria-required="true" aria-describedby="override-comment-message"
-                    [attr.aria-invalid]="!!commentError"></textarea>
-                  <small id="override-comment-message" aria-live="polite">{{ commentError }}</small>
-                </div>
-              </div>
-              <div class="quote-override-actions">
-                <button type="submit">{{ override.kind === 'saving' ? 'Čuvam…' : 'Sačuvaj override' }}</button>
-                <button type="button" (click)="cancelOverride()">Odustani</button>
-              </div>
-            </fieldset>
-            @if (override.kind === 'editing' && override.error) {
-              <p class="error-message" role="alert">{{ override.error }}</p>
-            }
-          </form>
-        }
-      }
-      <section class="quote-options" aria-labelledby="quote-options-title">
-        <h3 id="quote-options-title">Opcije ponude</h3>
-
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Opcija</th>
-                <th scope="col">Premium</th>
-                <th scope="col">Limit</th>
-                <th scope="col">Deductible</th>
-                <th scope="col">Status</th>
-                <th scope="col">Odabir</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of store.optionRows(); track row.key) {
-                <tr>
-                  <th scope="row">{{ row.status === 'saving' ? 'Nova opcija' : '#' + row.option.id }}</th>
-                  <td>{{ row.option.premium | number:'1.2-2' }}</td>
-                  <td>{{ row.option.limit | number:'1.2-2' }}</td>
-                  <td>{{ row.option.deductible | number:'1.2-2' }}</td>
-                  <td>
-                    <span class="quote-option-status" role="status">
-                      {{ row.status === 'saving' ? 'Saving…' : row.status === 'updating' ? 'Updating…' : 'Sačuvano' }}
-                    </span>
-                  </td>
-                  <td>
-                    @if (row.status !== 'saving') {
-                      <button type="button" [attr.aria-pressed]="store.activeOption()?.id === row.option.id"
-                        [attr.aria-label]="'Odaberi opciju #' + row.option.id"
-                        (click)="chooseOption(selection.quote.id, row.option.id)">
-                        {{ store.activeOption()?.id === row.option.id ? 'Odabrano' : 'Odaberi' }}
-                      </button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        @if (phase() === 'quotes') {
-        <form class="quote-option-form" [formGroup]="optionForm" (ngSubmit)="addOption(selection.quote)">
-          <fieldset [disabled]="!!reason" [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null">
+    @if (phase() === 'quotes') {
+      <details class="card quote-create" [open]="!store.selected() || saveState.kind === 'error'">
+        <summary><strong>Create quote</strong></summary>
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <fieldset
+            [disabled]="!!reason || saveState.kind === 'saving' || override.kind === 'saving'"
+            [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null"
+          >
+            <label class="quote-renewal" for="quote-renewal">
+              <input id="quote-renewal" type="checkbox" formControlName="isRenewal" />
+              Renewal
+            </label>
             <div class="quote-fields">
-              @for (field of optionFields; track field.name) {
-                @let message = optionFieldMessage(field.name);
+              @let premiumError = fieldMessage('premium');
+              <div class="quote-field">
+                <label for="quote-premium">Premium ($)</label>
+                <input
+                  id="quote-premium"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  formControlName="premium"
+                  aria-required="true"
+                  aria-describedby="quote-premium-message"
+                  [attr.aria-invalid]="!!premiumError"
+                />
+                <small id="quote-premium-message" aria-live="polite">{{ premiumError | englishMessage }}</small>
+              </div>
+
+              @let limitError = fieldMessage('limit');
+              <div class="quote-field">
+                <label for="quote-limit">Limit ($)</label>
+                <input
+                  id="quote-limit"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  formControlName="limit"
+                  aria-required="true"
+                  aria-describedby="quote-limit-message"
+                  [attr.aria-invalid]="!!limitError"
+                />
+                <small id="quote-limit-message" aria-live="polite">{{ limitError | englishMessage }}</small>
+              </div>
+
+              @let deductibleError = fieldMessage('deductible');
+              <div class="quote-field">
+                <label for="quote-deductible">Deductible ($)</label>
+                <input
+                  id="quote-deductible"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  formControlName="deductible"
+                  aria-required="true"
+                  aria-describedby="quote-deductible-message"
+                  [attr.aria-invalid]="!!deductibleError"
+                />
+                <small id="quote-deductible-message" aria-live="polite">{{
+                  deductibleError | englishMessage
+                }}</small>
+              </div>
+
+              @if (form.controls.isRenewal.value) {
+                @let expiringPremiumError = fieldMessage('expiringPremium');
                 <div class="quote-field">
-                  <label [for]="'quote-option-' + field.name">{{ field.label }}</label>
-                  <input [id]="'quote-option-' + field.name" type="number" [min]="field.min" step="0.01"
-                    [formControlName]="field.name" aria-required="true"
-                    [attr.aria-describedby]="'quote-option-' + field.name + '-message'"
-                    [attr.aria-invalid]="!!message" />
-                  <small [id]="'quote-option-' + field.name + '-message'" aria-live="polite">{{ message }}</small>
+                  <label for="quote-expiring-premium">Expiring premium ($)</label>
+                  <input
+                    id="quote-expiring-premium"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    formControlName="expiringPremium"
+                    aria-required="true"
+                    aria-describedby="quote-expiring-premium-message"
+                    [attr.aria-invalid]="!!expiringPremiumError"
+                  />
+                  <small id="quote-expiring-premium-message" aria-live="polite">{{
+                    expiringPremiumError | englishMessage
+                  }}</small>
                 </div>
               }
             </div>
-            <button type="submit">Dodaj opciju</button>
+
+            @if (override.kind === 'saving') {
+              <p role="status">Saving the rate change override…</p>
+            }
+            <button type="submit">{{ saveState.kind === 'saving' ? 'Saving…' : 'Create quote' }}</button>
           </fieldset>
-          @if (store.optionError(); as error) {
-            <p class="error-message" role="alert">{{ error }}</p>
+
+          @if (saveState.kind === 'error') {
+            <p class="error-message" role="alert">{{ saveState.message | englishMessage }}</p>
           }
         </form>
-        }
-      </section>
+      </details>
+    }
+    @if (phase() === 'quotes' || !store.selected()) {
+      <app-quote-list
+        [selectedId]="store.selected()?.quote.id"
+        class="card"
+        [submissionId]="submissionId()"
+        (opened)="openQuote($event)"
+      />
+    }
+    @if (restoreError()) {
+      <ui-feedback tone="error-message"
+        >The previous quote is unavailable. Select a quote from the list.</ui-feedback
+      >
+    }
 
-      @if (store.activeOption(); as activeOption) {
-        @if (phase() === 'quotes') {
+    @if (saveState.kind === 'idle' && store.selected(); as selection) {
+      @for (selectedQuote of [selection.quote]; track selectedQuote.id) {
+        <div class="card quote-confirmation">
+          <p class="quote-confirmation-status" [class.success-message]="selection.created" aria-live="polite">
+            Quote #{{ selection.quote.id }}{{ selection.created ? ' was saved.' : '' }}
+          </p>
+          <section class="quote-options" aria-labelledby="quote-options-title">
+            <h3 id="quote-options-title">Quote options</h3>
+
+            <ui-table label="Quote options">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Option</th>
+                    <th scope="col" class="amount">Premium</th>
+                    <th scope="col" class="amount">Limit</th>
+                    <th scope="col" class="amount">Deductible</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Selection</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of store.optionRows(); track row.key) {
+                    <tr>
+                      <th scope="row">{{ row.status === 'saving' ? 'New option' : '#' + row.option.id }}</th>
+                      <td class="amount">{{ row.option.premium | currency: 'USD' }}</td>
+                      <td class="amount">{{ row.option.limit | currency: 'USD' }}</td>
+                      <td class="amount">{{ row.option.deductible | currency: 'USD' }}</td>
+                      <td>
+                        <span class="quote-option-status" role="status">
+                          {{
+                            row.status === 'saving'
+                              ? 'Saving…'
+                              : row.status === 'updating'
+                                ? 'Updating…'
+                                : 'Saved'
+                          }}
+                        </span>
+                      </td>
+                      <td>
+                        @if (row.status !== 'saving') {
+                          <button
+                            type="button"
+                            [attr.aria-pressed]="store.activeOption()?.id === row.option.id"
+                            [attr.aria-label]="'Select option #' + row.option.id"
+                            (click)="chooseOption(selection.quote.id, row.option.id)"
+                          >
+                            {{ store.activeOption()?.id === row.option.id ? 'Selected' : 'Select' }}
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </ui-table>
+
+            @if (phase() === 'quotes') {
+              <form class="quote-option-form" [formGroup]="optionForm" (ngSubmit)="addOption(selection.quote)">
+                <fieldset
+                  [disabled]="!!reason"
+                  [attr.aria-describedby]="reason ? 'quote-blocked-reason' : null"
+                >
+                  <div class="quote-fields">
+                    @for (field of optionFields; track field.name) {
+                      @let message = optionFieldMessage(field.name);
+                      <div class="quote-field">
+                        <label [for]="'quote-option-' + field.name">{{ field.label }} ($)</label>
+                        <input
+                          [id]="'quote-option-' + field.name"
+                          type="number"
+                          [min]="field.min"
+                          step="0.01"
+                          [formControlName]="field.name"
+                          aria-required="true"
+                          [attr.aria-describedby]="'quote-option-' + field.name + '-message'"
+                          [attr.aria-invalid]="!!message"
+                        />
+                        <small [id]="'quote-option-' + field.name + '-message'" aria-live="polite">{{
+                          message | englishMessage
+                        }}</small>
+                      </div>
+                    }
+                  </div>
+                  <button type="submit">+ Add option</button>
+                </fieldset>
+                @if (store.optionError(); as error) {
+                  <p class="error-message" role="alert">{{ error | englishMessage }}</p>
+                }
+              </form>
+            }
+          </section>
+          @if (phase() === 'quotes') {
+            <h3>Pricing</h3>
+          }
+          @if (phase() === 'quotes' && (store.activeOption() ?? selection.quote.options[0]); as option) {
+            <dl class="quote-summary">
+              <div>
+                <dt>Selected option</dt>
+                <dd>#{{ option.id }}</dd>
+              </div>
+              <div>
+                <dt>Premium</dt>
+                <dd>{{ option.premium | currency: 'USD' }}</dd>
+              </div>
+              <div>
+                <dt>Limit</dt>
+                <dd>{{ option.limit | currency: 'USD' }}</dd>
+              </div>
+              <div>
+                <dt>Deductible</dt>
+                <dd>{{ option.deductible | currency: 'USD' }}</dd>
+              </div>
+              <div class="quote-summary-price">
+                <dt>Technical price</dt>
+                <dd>{{ (selection.quote.technicalPrice | currency: 'USD') ?? 'Missing' }}</dd>
+              </div>
+              <div class="quote-summary-price">
+                <dt>Benchmark price</dt>
+                <dd>{{ (selection.quote.benchmarkPrice | currency: 'USD') ?? 'Missing' }}</dd>
+              </div>
+              @if (selection.quote.isRenewal) {
+                <div>
+                  <dt>Expiring premium</dt>
+                  <dd>{{ selection.quote.expiringPremium | currency: 'USD' }}</dd>
+                </div>
+                <div>
+                  <dt>Calculated rate change</dt>
+                  <dd>{{ selection.quote.rateChangePercent | number: '1.2-2' }}%</dd>
+                </div>
+                @if (selection.quote.rateChangeOverridePercent !== null) {
+                  <div>
+                    <dt>Effective rate change</dt>
+                    <dd>{{ selection.quote.effectiveRateChangePercent | number: '1.2-2' }}%</dd>
+                  </div>
+                }
+              }
+            </dl>
+          }
+
+          @if (
+            phase() === 'quotes' && selection.quote.isRenewal && selection.quote.rateChangePercent !== null
+          ) {
+            @if (selection.quote.rateChangeOverrideComment; as comment) {
+              <p class="quote-override-comment"><strong>Override reason:</strong> {{ comment }}</p>
+            }
+
+            @if (override.kind === 'closed') {
+              <button type="button" (click)="startOverride(selection.quote)">Override rate change</button>
+            } @else {
+              <form class="quote-override-form" [formGroup]="overrideForm" (ngSubmit)="saveOverride()">
+                <fieldset [disabled]="override.kind === 'saving'">
+                  <div class="quote-fields">
+                    @let percentError = overrideFieldMessage('overridePercent');
+                    <div class="quote-field">
+                      <label for="override-percent">New rate change (%)</label>
+                      <input
+                        id="override-percent"
+                        type="number"
+                        min="-100"
+                        step="0.01"
+                        formControlName="overridePercent"
+                        aria-required="true"
+                        aria-describedby="override-percent-message"
+                        [attr.aria-invalid]="!!percentError"
+                      />
+                      <small id="override-percent-message" aria-live="polite">{{
+                        percentError | englishMessage
+                      }}</small>
+                    </div>
+                    @let commentError = overrideFieldMessage('comment');
+                    <div class="quote-field">
+                      <label for="override-comment">Override reason</label>
+                      <textarea
+                        id="override-comment"
+                        rows="2"
+                        formControlName="comment"
+                        [maxlength]="overrideCommentMaxLength"
+                        aria-required="true"
+                        aria-describedby="override-comment-message"
+                        [attr.aria-invalid]="!!commentError"
+                      ></textarea>
+                      <small id="override-comment-message" aria-live="polite">{{
+                        commentError | englishMessage
+                      }}</small>
+                    </div>
+                  </div>
+                  <div class="quote-override-actions">
+                    <button type="submit">
+                      {{ override.kind === 'saving' ? 'Saving…' : 'Save override' }}
+                    </button>
+                    <button type="button" (click)="cancelOverride()">Cancel</button>
+                  </div>
+                </fieldset>
+                @if (override.kind === 'editing' && override.error) {
+                  <p class="error-message" role="alert">{{ override.error | englishMessage }}</p>
+                }
+              </form>
+            }
+          }
+        </div>
+        @if (phase() === 'bind' && store.activeOption(); as option) {
+          @for (current of [option]; track current.id) {
+            <app-quote-authority
+              #authority
+              class="card"
+              [submissionId]="submissionId()"
+              [quoteId]="selection.quote.id"
+              [optionId]="option.id"
+              [optionLimit]="option.limit"
+              (statusRefreshed)="bindCheck.refreshIfChecked()"
+            />
+            <app-quote-bind-check
+              class="card"
+              #bindCheck
+              [submissionId]="submissionId()"
+              [quoteId]="selection.quote.id"
+              [quoteOptionId]="option.id"
+            />
+            @let check = bindCheck.state();
+            @let status = check.kind === 'success' ? check.report.overallStatus : undefined;
+            <ui-decision
+              class="bind-side"
+              [status]="requestPanel.request()?.status ?? status"
+              [heading]="
+                requestPanel.request() ? 'Bind request #' + requestPanel.request()?.requestId : 'Bind decision'
+              "
+            >
+              <div class="row">
+                <strong>Bind controls</strong
+                ><ui-status [value]="status ?? (check.kind === 'error' ? 'Unavailable' : 'Checking')" />
+              </div>
+              @if (check.kind === 'success' && requestPanel.request()?.status !== 'Bound') {
+                @for (issue of check.report.checks; track $index) {
+                  @if (issue.status === 'Failed' || issue.status === 'Amber') {
+                    <p [class]="issue.status === 'Failed' ? 'error-message' : 'warning-message'">
+                      {{ issue.message | englishMessage }}
+                    </p>
+                  }
+                }
+              }
+              @let authorityView = authority.state();
+              @if (
+                authorityView.kind === 'ready' &&
+                authorityView.check.status === 'Amber' &&
+                authorityView.referral &&
+                !authorityView.referral.approvedAt
+              ) {
+                <p class="warning-message">
+                  Referral #{{ authorityView.referral.id }} awaits approval. Refresh authority status once
+                  approved.
+                </p>
+              }
+              <h4>Quote #{{ selection.quote.id }} · Option #{{ option.id }}</h4>
+              <dl>
+                <dt>Selected limit</dt>
+                <dd>{{ option.limit | currency: 'USD' }}</dd>
+              </dl>
+              <app-quote-bind-request
+                #requestPanel
+                [submissionId]="submissionId()"
+                [quoteId]="selection.quote.id"
+                [optionId]="option.id"
+                [blockedReason]="reason || bindCheck.blockedReason()"
+                (requestChanged)="bindRequestChanged.emit($event)"
+              />
+              <a
+                class="btn secondary"
+                [routerLink]="['/submissions', submissionId(), 'quotes']"
+                queryParamsHandling="preserve"
+                >← Back to quotes</a
+              >
+              <a
+                class="btn secondary"
+                [routerLink]="['/submissions', submissionId(), 'overview']"
+                queryParamsHandling="preserve"
+                fragment="sanctions-review"
+                >Review sanctions</a
+              >
+            </ui-decision>
+          }
+        }
+      }
+    }
+  </div>
+  @if (phase() === 'quotes') {
+    <ui-decision [status]="controlStatus()" heading="Quote summary">
+      <div class="row">
+        <strong>Quote controls</strong><ui-status [value]="controlStatus() ?? 'Unavailable'" />
+      </div>
+      @if (reason) {
+        <p class="error-message">{{ reason | englishMessage }}</p>
+      }
+      @if (store.selected(); as selection) {
+        @if (store.activeOption(); as activeOption) {
+          <h4>Selected option</h4>
+          <p>Quote #{{ selection.quote.id }} · Option #{{ activeOption.id }}</p>
+          <dl>
+            <dt>Limit</dt>
+            <dd>{{ activeOption.limit | currency: 'USD' }}</dd>
+          </dl>
+          <dl>
+            <dt>Premium</dt>
+            <dd>{{ activeOption.premium | currency: 'USD' }}</dd>
+          </dl>
+          @if (selection.quote.isRenewal) {
+            <p>
+              Expiring premium <strong>{{ selection.quote.expiringPremium | currency: 'USD' }}</strong>
+            </p>
+            <p>
+              Effective rate change
+              <strong>{{ selection.quote.effectiveRateChangePercent | number: '1.2-2' }}%</strong>
+            </p>
+          }
           <div class="quote-stage-next">
             @if (reason) {
-              <button type="button" disabled>Idi na Bind</button>
+              <button type="button" disabled>Go to Bind</button>
             } @else {
-              <a [routerLink]="['/submissions', submissionId(), 'bind']"
-                [queryParams]="{ quote: selection.quote.id, option: activeOption.id }">
-                Idi na Bind za opciju #{{ activeOption.id }} <span aria-hidden="true">→</span>
+              <a
+                class="btn"
+                [routerLink]="['/submissions', submissionId(), 'bind']"
+                [queryParams]="{ quote: selection.quote.id, option: activeOption.id }"
+              >
+                Go to Bind for option #{{ activeOption.id }} <span aria-hidden="true">→</span>
               </a>
             }
           </div>
-        } @else {
-        @for (option of [activeOption]; track option.id) {
-          <h3 class="quote-option-controls-title">Kontrole za opciju #{{ option.id }}</h3>
-          <app-quote-authority [submissionId]="selection.quote.submissionId" [quoteId]="selection.quote.id"
-            [optionId]="option.id" [optionLimit]="option.limit" (statusRefreshed)="bindCheck.refreshIfChecked()" />
-          <app-quote-bind-check #bindCheck [submissionId]="selection.quote.submissionId"
-            [quoteId]="selection.quote.id" [quoteOptionId]="option.id" />
-          <app-quote-bind-request [submissionId]="selection.quote.submissionId"
-            [quoteId]="selection.quote.id" [optionId]="option.id"
-            [blockedReason]="reason || bindCheck.blockedReason()" (requestChanged)="bindRequestChanged.emit($event)" />
         }
-        }
+      } @else {
+        <p>Create or select a quote to continue to Bind.</p>
       }
-    </div>
-    }
+    </ui-decision>
+  } @else if (!store.activeOption()) {
+    <ui-decision
+      ><p>Select a quote and an option to run Bind checks.</p>
+      <a class="btn" [routerLink]="['/submissions', submissionId(), 'quotes']">Back to quotes</a>
+    </ui-decision>
   }
 </div>

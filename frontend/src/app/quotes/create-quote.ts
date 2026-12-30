@@ -1,5 +1,7 @@
+import { DataTable, Feedback, DecisionPanel, Status } from '../ui';
+import { EnglishMessage } from '../english-message';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -24,10 +26,9 @@ type OverrideState =
 
 @Component({
   selector: 'app-create-quote',
-  imports: [ReactiveFormsModule, DecimalPipe, RouterLink, QuoteBindCheck, QuoteBindRequest, QuoteAuthority, QuoteList],
+  imports: [DataTable, Feedback, EnglishMessage, DecisionPanel, Status, ReactiveFormsModule, CurrencyPipe, DecimalPipe, RouterLink, QuoteBindCheck, QuoteBindRequest, QuoteAuthority, QuoteList],
   providers: [QuoteStore],
   templateUrl: './create-quote.html',
-  styleUrls: ['../app.css', './create-quote.css'],
 })
 export class CreateQuote implements OnInit {
   private readonly quoteService = inject(QuoteService);
@@ -38,6 +39,7 @@ export class CreateQuote implements OnInit {
 
   readonly submissionId = input.required<number>();
   readonly blockedReason = input.required<string | null>();
+  readonly controlStatus = input<string>();
   readonly phase = input.required<'quotes' | 'bind'>();
   readonly bindRequestChanged = output<BindRequest | null>();
   protected readonly state = signal<SaveState>({ kind: 'idle' });
@@ -73,7 +75,7 @@ export class CreateQuote implements OnInit {
 
   constructor() {
     const { isRenewal, expiringPremium } = this.form.controls;
-    isRenewal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((renewal) => {
+    isRenewal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe( (renewal) => {
       if (renewal) {
         expiringPremium.enable();
       } else {
@@ -226,8 +228,8 @@ export class CreateQuote implements OnInit {
           }
           this.overrideState.set({
             kind: 'editing',
-            error: fieldErrors ? 'Provjeri označena polja.'
-              : error.error?.message ?? 'Snimanje rate change overridea nije potvrđeno.',
+            error: fieldErrors ? 'Check highlighted fields.'
+              : error.error?.message ?? 'Rate change override unconfirmed.',
           });
         },
       });
@@ -238,9 +240,9 @@ export class CreateQuote implements OnInit {
     if (!control.touched || !control.errors) return null;
     if (control.hasError('server')) return control.getError('server');
     if (field === 'overridePercent') {
-      return control.hasError('required') ? 'Unesi procenat.' : 'Procenat mora biti najmanje -100.';
+      return control.hasError('required') ? 'Enter a percentage.' : 'Percentage must be at least -100.';
     }
-    return control.hasError('maxlength') ? 'Komentar može imati najviše 500 znakova.' : 'Unesi razlog za override.';
+    return control.hasError('maxlength') ? 'Comment cannot exceed 500 characters.' : 'Enter an override reason.';
   }
 
   protected fieldMessage(field: QuoteField): string | null {
@@ -250,10 +252,10 @@ export class CreateQuote implements OnInit {
   private amountFieldMessage(control: FormControl<number | null>): string | null {
     if (!control.touched) return null;
     if (control.hasError('server')) return control.getError('server');
-    if (control.hasError('required')) return 'Unesi iznos.';
+    if (control.hasError('required')) return 'Enter an amount.';
     if (control.hasError('min')) {
       const minimum = control.getError('min').min;
-      return minimum === 0.01 ? 'Iznos mora biti najmanje 0,01.' : 'Iznos ne može biti negativan.';
+      return minimum === 0.01 ? 'Amount must be at least 0.01.' : 'Amount cannot be negative.';
     }
     return null;
   }
@@ -262,7 +264,7 @@ export class CreateQuote implements OnInit {
     if (error.status === 409) {
       this.state.set({
         kind: 'error',
-        message: error.error?.message ?? 'Kreiranje Quotea je blokirano. Osvježi detalje i pregledaj kontrole.',
+        message: error.error?.message ?? 'Quote creation blocked. Refresh submission details and review the controls.',
       });
       return;
     }
@@ -281,7 +283,7 @@ export class CreateQuote implements OnInit {
       }
       this.state.set({
         kind: 'error',
-        message: hasFieldErrors ? 'Provjeri označena polja.' : 'API je odbio podatke za Quote.',
+        message: hasFieldErrors ? 'Check highlighted fields.' : 'The API rejected the quote data.',
       });
       return;
     }
@@ -289,8 +291,8 @@ export class CreateQuote implements OnInit {
     this.state.set({
       kind: 'error',
       message: error.status === 404
-        ? 'Submission nije pronađen. Osvježi stranicu.'
-        : 'Snimanje Quotea nije potvrđeno. Provjeri vezu s API-jem.',
+        ? 'Submission not found. Refresh the page.'
+        : 'Quote save unconfirmed. Check the API connection.',
     });
   }
 }
