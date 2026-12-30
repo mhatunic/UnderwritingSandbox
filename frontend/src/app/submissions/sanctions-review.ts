@@ -1,5 +1,7 @@
+import { SarajevoDate } from '../sarajevo-date';
+import { Feedback } from '../ui';
+import { EnglishMessage } from '../english-message';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,9 +12,8 @@ import { SubmissionService } from './submission.service';
 
 @Component({
   selector: 'app-sanctions-review',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [Feedback, EnglishMessage, ReactiveFormsModule, SarajevoDate],
   templateUrl: './sanctions-review.html',
-  styleUrls: ['../app.css', './sanctions-review.css'],
 })
 export class SanctionsReview {
   private readonly service = inject(SubmissionService);
@@ -58,8 +59,8 @@ export class SanctionsReview {
         error: (error: HttpErrorResponse) => {
           this.saving.set(false);
           this.error.set(error.status === 404
-            ? 'Podudaranje više nije dostupno. Osvježi stranicu.'
-            : 'Odluka nije sačuvana. Pokušaj ponovo.');
+            ? 'Match unavailable. Refresh the page.'
+            : 'Could not save decision. Try again.');
         },
       });
   }
@@ -79,8 +80,8 @@ export class SanctionsReview {
         error: (error: HttpErrorResponse) => {
           this.saving.set(false);
           this.attestationError.set(error.status === 409
-            ? 'Osvježi sanctions provjeru prije potvrde.'
-            : 'Potvrda nije sačuvana. Pokušaj ponovo.');
+            ? 'Refresh screening before confirmation.'
+            : 'Could not save confirmation. Try again.');
         },
       });
   }

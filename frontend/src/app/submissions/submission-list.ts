@@ -1,3 +1,4 @@
+import { DataTable, Feedback, PageHeader, Status, Icon } from '../ui';
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -7,9 +8,8 @@ import { SubmissionService } from './submission.service';
 
 @Component({
   selector: 'app-submission-list',
-  imports: [RouterLink, PageNavigation],
+  imports: [DataTable, Feedback, PageHeader, Status, Icon, RouterLink, PageNavigation],
   templateUrl: './submission-list.html',
-  styleUrls: ['../app.css', './submission-list.css'],
 })
 export class SubmissionListPage {
   private readonly service = inject(SubmissionService);

@@ -1,4 +1,7 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { SarajevoDate } from '../sarajevo-date';
+import { Feedback, PageHeader, DecisionPanel } from '../ui';
+import { EnglishMessage } from '../english-message';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,9 +16,8 @@ type QueueState =
 
 @Component({
   selector: 'app-demo-referrals',
-  imports: [DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink],
+  imports: [SarajevoDate, Feedback, EnglishMessage, PageHeader, DecisionPanel, CurrencyPipe, ReactiveFormsModule, RouterLink],
   templateUrl: './demo-referrals.html',
-  styleUrls: ['../app.css', './demo-referrals.css'],
 })
 export class DemoReferrals implements OnInit {
   private readonly quotes = inject(QuoteService);
@@ -41,7 +43,7 @@ export class DemoReferrals implements OnInit {
     this.quotes.getPendingAuthorityReferrals().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: queue => this.state.set({ kind: 'ready', queue }),
       error: (error: HttpErrorResponse) => this.state.set({
-        kind: 'error', message: error.error?.message ?? 'Nije moguće učitati otvorene referrale.',
+        kind: 'error', message: error.error?.message ?? 'Unable to load pending referrals.',
       }),
     });
   }
@@ -82,13 +84,13 @@ export class DemoReferrals implements OnInit {
             : view);
           this.saving.set(false);
           this.closeReview();
-          this.notice.set(`Referral #${id} je odobren.`);
+          this.notice.set(`Referral #${id} was approved.`);
         },
         error: (error: HttpErrorResponse) => {
           const details = error.error as { errors?: Record<string, string[]>; message?: string } | null;
           this.saving.set(false);
           this.approvalError.set(details?.errors?.['approvedLimit']?.[0] ?? details?.message ??
-            'Odobrenje nije potvrđeno. Osvježi listu i provjeri stanje.');
+            'Approval unconfirmed. Refresh the list to check the status.');
         },
       });
   }

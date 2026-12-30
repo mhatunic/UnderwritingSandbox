@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Feedback, Icon, ControlTable } from '../ui';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
@@ -12,9 +12,8 @@ type BindCheckState =
 
 @Component({
   selector: 'app-quote-bind-check',
-  imports: [NgTemplateOutlet],
+  imports: [Feedback, Icon, ControlTable],
   templateUrl: './quote-bind-check.html',
-  styleUrls: ['../app.css', './quote-bind-check.css'],
 })
 export class QuoteBindCheck implements OnInit {
   private readonly submissions = inject(SubmissionService);
@@ -24,8 +23,9 @@ export class QuoteBindCheck implements OnInit {
   readonly submissionId = input.required<number>();
   readonly quoteId = input.required<number>();
   readonly quoteOptionId = input.required<number>();
-  protected readonly state = signal<BindCheckState>({ kind: 'idle' });
+  private readonly checkState = signal<BindCheckState>({ kind: 'idle' });
 
+  readonly state = this.checkState.asReadonly();
   protected readonly checks = computed(() => {
     const state = this.state();
     return state.kind === 'success' ? visibleControlChecks(state.report.checks) : [];
@@ -33,10 +33,12 @@ export class QuoteBindCheck implements OnInit {
 
   readonly blockedReason = computed(() => {
     const state = this.state();
-    if (state.kind !== 'success') return 'Sačekaj uspješnu Bind provjeru ili pokreni provjeru ponovo.';
+    if (state.kind !== 'success') return state.kind === 'error'
+      ? 'Bind checks unavailable. Run the checks again.'
+      : 'Wait for Bind checks to finish.';
     return state.report.overallStatus === 'Passed'
       ? null
-      : 'Bind je blokiran. Razriješi kontrole iznad i ponovo pokreni provjeru.';
+      : 'Bind blocked. Resolve the flagged controls and run checks again.';
   });
 
   ngOnInit(): void {
@@ -49,7 +51,7 @@ export class QuoteBindCheck implements OnInit {
         catchError(() => of({ kind: 'error' } as const)),
       )),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(state => this.state.set(state));
+    ).subscribe(state => this.checkState.set(state));
     this.checkRequested.next();
   }
 

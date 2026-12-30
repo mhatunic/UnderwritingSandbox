@@ -5,7 +5,6 @@ import { lastPageOf, PageResult } from './page-result';
 @Component({
   selector: 'app-page-navigation',
   templateUrl: './page-navigation.html',
-  styleUrl: './page-navigation.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageNavigation {

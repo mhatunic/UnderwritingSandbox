@@ -11,8 +11,8 @@ export interface PolicyTaskReference {
 }
 
 export const policyTaskLabels: Record<PolicyTaskReference['type'], string> = {
-  UploadDocumentation: 'Učitaj dokumentaciju',
-  UnderwritingRationale: 'Unesi obrazloženje odluke',
+  UploadDocumentation: 'Upload documentation',
+  UnderwritingRationale: 'Enter a decision rationale',
 };
 
 export interface IssuedPolicyTask extends PolicyTaskReference {

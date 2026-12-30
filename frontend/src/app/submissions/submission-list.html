@@ -1,59 +1,76 @@
 <section aria-live="polite">
-  <header class="submission-list-header">
-    <h2>Submissions</h2>
-    <a class="new-submission-link" routerLink="/new-submission">New submission</a>
-  </header>
-  @if (createdSubmissionVisible()) {
-    <p class="success-message">Submission #{{ createdId }} je kreiran.</p>
-  }
-  @let result = list.state();
-
-  @if (result.kind === 'loading') {
-    <p>Učitavam submissione…</p>
-  } @else if (result.kind === 'error') {
-    <p class="error-message" role="alert">Nije moguće učitati submissione.</p>
-    <button type="button" (click)="list.refresh()">Pokušaj ponovo</button>
-  } @else if (result.data.items.length === 0) {
-    <p>Trenutno nema submissiona.</p>
-  } @else {
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">ID</th>
-            <th scope="col">Insured</th>
-            <th scope="col">Broker</th>
-            <th scope="col">Class of business</th>
-            <th scope="col">Status</th>
-            <th scope="col">Inception date</th>
-            <th scope="col" class="submission-actions">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (submission of result.data.items; track submission.id) {
-            <tr class="submission-row" [class.created-row]="submission.id === createdId"
-              (click)="openDetails(submission.id)">
-              <td>{{ submission.id }}</td>
-              <td>{{ submission.insuredName }}</td>
-              <td>{{ submission.broker }}</td>
-              <td>{{ submission.classOfBusiness }}</td>
-              <td>{{ submission.status }}</td>
-              <td>{{ submission.inceptionDate }}</td>
-              <td class="submission-actions">
-                <a class="submission-details-link" [routerLink]="['/submissions', submission.id]"
-                  [attr.aria-label]="'Details za submission #' + submission.id" (click)="$event.stopPropagation()">
-                  Details <span aria-hidden="true">→</span>
-                </a>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+  <ui-header heading="Submissions" description="Review submitted insurance applications.">
+    <a class="btn" routerLink="/new-submission"><ui-icon name="Plus" />New submission</a>
+  </ui-header>
+  <div class="card">
+    <div class="row">
+      <h2>All submissions</h2>
+      @if (list.lastResult(); as page) {
+        <small>{{ page.totalCount }} records</small>
+      }
     </div>
-  }
+    @if (createdSubmissionVisible()) {
+      <p class="success-message">Submission #{{ createdId }} was created.</p>
+    }
+    @let result = list.state();
 
-  @if (list.lastResult(); as pageResult) {
-    <app-page-navigation [result]="pageResult" [loading]="result.kind === 'loading'"
-      (pageChange)="list.goTo($event)" />
-  }
+    @if (result.kind === 'loading') {
+      <ui-feedback>Loading submissions…</ui-feedback>
+    } @else if (result.kind === 'error') {
+      <ui-feedback tone="error-message">Unable to load submissions.</ui-feedback>
+      <button type="button" (click)="list.refresh()">Try again</button>
+    } @else if (result.data.items.length === 0) {
+      <ui-feedback tone="empty">No submissions yet.</ui-feedback>
+    } @else {
+      <ui-table label="Submission list">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Insured</th>
+              <th scope="col">Broker</th>
+              <th scope="col">Class of business</th>
+              <th scope="col">Status</th>
+              <th scope="col">Inception date</th>
+              <th scope="col" class="submission-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (submission of result.data.items; track submission.id) {
+              <tr
+                class="submission-row"
+                [class.created-row]="submission.id === createdId"
+                (click)="openDetails(submission.id)"
+              >
+                <td>#{{ submission.id }}</td>
+                <td>{{ submission.insuredName }}</td>
+                <td>{{ submission.broker }}</td>
+                <td>{{ submission.classOfBusiness }}</td>
+                <td><ui-status [value]="submission.status" /></td>
+                <td>{{ submission.inceptionDate }}</td>
+                <td class="submission-actions">
+                  <a
+                    class="submission-details-link"
+                    [routerLink]="['/submissions', submission.id]"
+                    [attr.aria-label]="'Details for submission #' + submission.id"
+                    (click)="$event.stopPropagation()"
+                  >
+                    Details <span aria-hidden="true">→</span>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </ui-table>
+    }
+
+    @if (list.lastResult(); as pageResult) {
+      <app-page-navigation
+        [result]="pageResult"
+        [loading]="result.kind === 'loading'"
+        (pageChange)="list.goTo($event)"
+      />
+    }
+  </div>
 </section>

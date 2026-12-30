@@ -1,33 +1,66 @@
-<div class="app-shell">
-  <aside class="app-sidebar" aria-label="Underwriting Sandbox">
+<div class="app-shell" [class.expanded]="expanded()">
+  <button
+    type="button"
+    class="menu"
+    aria-label="Toggle navigation"
+    aria-controls="workspace-menu"
+    [attr.aria-expanded]="expanded()"
+    (click)="expanded.set(!expanded())"
+  >
+    <ui-icon name="Menu" />
+  </button>
+  <aside id="workspace-menu" class="app-sidebar" aria-label="Underwriting Controls Sandbox">
     <header class="sidebar-brand">
-      <span class="brand-mark" aria-hidden="true">
-        <span></span><span></span><span></span>
-      </span>
-      <h1>{{ title }}</h1>
+      <span class="brand-mark" aria-hidden="true"> <span></span><span></span><span></span> </span>
+      <strong>{{ title }}</strong>
     </header>
 
-    <nav class="sidebar-nav" aria-label="Glavna navigacija">
-      <a routerLink="/submission-list" routerLinkActive="active" ariaCurrentWhenActive="page">Submissions</a>
-      <a routerLink="/new-submission" routerLinkActive="active" ariaCurrentWhenActive="page">New submission</a>
-      <a routerLink="/policies" routerLinkActive="active" ariaCurrentWhenActive="page">Policies</a>
-      <a routerLink="/customer-review" routerLinkActive="active" ariaCurrentWhenActive="page">Customer review</a>
+    <nav class="sidebar-nav" aria-label="Main navigation">
+      <small>Workspace</small>
+      <a
+        routerLink="/submission-list"
+        [class.current-case]="submissionActive()"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        ><ui-icon name="FileText" />Submissions</a
+      >
+      <a routerLink="/policies" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><ui-icon name="ShieldCheck" />Policies</a
+      >
+      <small>Reviews</small>
+      <a routerLink="/customer-review" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><ui-icon name="Search" />Customer review</a
+      >
+      <a routerLink="/demo-referrals" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><ui-icon name="Network" />Demo Referrals</a
+      >
       @if (portfolioDashboardEnabled$ | async) {
-        <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Dashboard</a>
+        <small>Reports</small>
+        <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page"
+          ><ui-icon name="ChartColumnIncreasing" />Dashboard</a
+        >
       }
-      <a routerLink="/demo-referrals" routerLinkActive="active" ariaCurrentWhenActive="page">Demo Referrals</a>
     </nav>
 
     @let healthState = health();
-    <div class="sidebar-status" role="status"
+    <div
+      class="sidebar-status"
+      role="status"
       [class.api-healthy]="healthState.kind === 'success' && healthState.response.status === 'Healthy'"
       [class.api-error]="healthState.kind === 'error'"
-      [attr.title]="healthState.kind === 'success' ? healthState.response.service : null">
+      [attr.title]="healthState.kind === 'success' ? healthState.response.service : null"
+    >
       <span class="api-dot" aria-hidden="true"></span>
       @switch (healthState.kind) {
-        @case ('loading') { <span>API · Provjera…</span> }
-        @case ('success') { <span>API · {{ healthState.response.status }}</span> }
-        @case ('error') { <span>API · Nedostupan</span> }
+        @case ('loading') {
+          <span>API · Checking…</span>
+        }
+        @case ('success') {
+          <span>API · {{ healthState.response.status }}</span>
+        }
+        @case ('error') {
+          <span>API · Unavailable</span>
+        }
       }
     </div>
   </aside>
